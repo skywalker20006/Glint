@@ -98,18 +98,65 @@
             </Border>
             </StackPanel>
 
-            <!-- centre: date and time (opens the Windows calendar / notifications) -->
-            <Border Grid.Column="1" Style="{StaticResource BarItem}" MouseLeftButtonUp="OnClockClick">
-                <TextBlock x:Name="Clock" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,0,1"
-                           Foreground="{DynamicResource BarText}"/>
-            </Border>
+            <!-- centre: date and time (opens the Windows calendar / notifications), with the weather beside it.
+                 An empty spacer as wide as the weather sits on the other side, so the clock stays centred. -->
+            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                <Border Width="{Binding ActualWidth, ElementName=WeatherButton}" Margin="1,4"
+                        Visibility="{Binding Visibility, ElementName=WeatherButton}"/>
+                <Border Style="{StaticResource BarItem}" MouseLeftButtonUp="OnClockClick">
+                    <TextBlock x:Name="Clock" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,0,1"
+                               Foreground="{DynamicResource BarText}"/>
+                </Border>
+                <Border x:Name="WeatherButton" Style="{StaticResource BarItem}" Padding="6,0" Visibility="Collapsed"
+                        MouseLeftButtonUp="OnWeatherClick">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Image x:Name="WeatherIcon" Width="16" Height="16" RenderOptions.BitmapScalingMode="HighQuality"
+                               VerticalAlignment="Center"/>
+                        <TextBlock x:Name="WeatherTemp" Margin="5,0,0,1" FontWeight="SemiBold" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource BarText}"/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
 
             <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right">
-                <!-- network speed: two small stacked lines, fixed width so the bar doesn't jiggle -->
+                <!-- Claude mascot: spins while Claude works, pulses orange when Claude needs you or is done.
+                     Next to it: what the most important session is doing, and for how long. -->
+                <Border x:Name="ClaudeButton" Style="{StaticResource BarItem}" Padding="6,0"
+                        MouseLeftButtonUp="OnClaudeClick" ToolTip="Claude is idle">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Canvas Width="20" Height="20" VerticalAlignment="Center">
+                        <Path x:Name="ClaudeSpark" Fill="#D97757" Canvas.Left="10" Canvas.Top="10">
+                            <Path.RenderTransform>
+                                <TransformGroup>
+                                    <ScaleTransform x:Name="SparkScale"/>
+                                    <RotateTransform x:Name="SparkSpin"/>
+                                </TransformGroup>
+                            </Path.RenderTransform>
+                            <Path.Effect>
+                                <DropShadowEffect x:Name="SparkGlow" Color="#FF8A5B" BlurRadius="9" ShadowDepth="0" Opacity="0"/>
+                            </Path.Effect>
+                        </Path>
+                    </Canvas>
+                    <TextBlock x:Name="ClaudeLabel" Visibility="Collapsed" Margin="6,0,0,0" FontSize="12.5"
+                               Foreground="{DynamicResource BarText}" VerticalAlignment="Center"
+                               MaxWidth="260" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="ClaudeTimer" Visibility="Collapsed" Margin="7,0,1,0" FontSize="12.5"
+                               Foreground="{DynamicResource BarText}" Opacity="0.6" VerticalAlignment="Center"
+                               Typography.NumeralAlignment="Tabular"/>
+                    <Border x:Name="ClaudeCount" Visibility="Collapsed" Margin="7,0,0,0" Padding="5,0" CornerRadius="7"
+                            Height="15" Background="{DynamicResource BarHover}" VerticalAlignment="Center">
+                        <TextBlock x:Name="ClaudeCountText" FontSize="10.5" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource BarText}" VerticalAlignment="Center"/>
+                    </Border>
+                    </StackPanel>
+                </Border>
+
+                <!-- network speed: two small stacked lines. The width follows the text, but shrinks only after a pause
+                     (TopBar.FitSpeedWidth), so the bar doesn't jiggle every second. -->
                 <!-- click for data used since the PC started -->
                 <Border x:Name="SpeedPanel" Style="{StaticResource BarItem}" Padding="6,0" Margin="1,4,4,4"
                         MouseLeftButtonUp="OnSpeedClick" ToolTip="Network speed. Click for data used since your PC started.">
-                <Grid VerticalAlignment="Center" Width="72">
+                <Grid x:Name="SpeedBox" VerticalAlignment="Center">
                     <Grid.RowDefinitions>
                         <RowDefinition/>
                         <RowDefinition/>
@@ -121,6 +168,17 @@
                                LineStackingStrategy="BlockLineHeight" HorizontalAlignment="Right"
                                Typography.NumeralAlignment="Tabular" Foreground="{DynamicResource BarText}"/>
                 </Grid>
+                </Border>
+
+                <!-- microphone: shown while an app is listening (orange dot) or while it's muted (struck through); click to mute -->
+                <Border x:Name="MicButton" Style="{StaticResource BarItem}" Visibility="Collapsed" MouseLeftButtonUp="OnMicClick">
+                    <Grid Width="17" Height="18" VerticalAlignment="Center">
+                        <TextBlock x:Name="MicIcon" Text="&#xE720;" Style="{StaticResource Icon}" HorizontalAlignment="Center"/>
+                        <Line x:Name="MicSlash" X1="3" Y1="2.5" X2="14.5" Y2="16" StrokeThickness="1.6" Stroke="{DynamicResource BarText}"
+                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" Visibility="Collapsed"/>
+                        <Ellipse x:Name="MicLive" Width="6" Height="6" Fill="#FFF2A63A" HorizontalAlignment="Right"
+                                 VerticalAlignment="Top" Margin="0,0,-3,0" Visibility="Collapsed"/>
+                    </Grid>
                 </Border>
 
                 <!-- volume: click for a slider, scroll to adjust -->
@@ -163,24 +221,6 @@
                 <Border x:Name="NotificationsButton" Style="{StaticResource BarItem}"
                         MouseLeftButtonUp="OnNotificationsClick" ToolTip="Notifications">
                     <TextBlock Text="&#xEA8F;" Style="{StaticResource Icon}" FontSize="14"/>
-                </Border>
-
-                <!-- Claude mascot: spins while Claude works, pulses orange when Claude is ready for you -->
-                <Border x:Name="ClaudeButton" Style="{StaticResource BarItem}" Padding="6,0"
-                        MouseLeftButtonUp="OnClaudeClick" ToolTip="Claude is idle">
-                    <Canvas Width="20" Height="20" VerticalAlignment="Center">
-                        <Path x:Name="ClaudeSpark" Fill="#D97757" Canvas.Left="10" Canvas.Top="10">
-                            <Path.RenderTransform>
-                                <TransformGroup>
-                                    <ScaleTransform x:Name="SparkScale"/>
-                                    <RotateTransform x:Name="SparkSpin"/>
-                                </TransformGroup>
-                            </Path.RenderTransform>
-                            <Path.Effect>
-                                <DropShadowEffect x:Name="SparkGlow" Color="#FF8A5B" BlurRadius="9" ShadowDepth="0" Opacity="0"/>
-                            </Path.Effect>
-                        </Path>
-                    </Canvas>
                 </Border>
 
                 <!-- far right: Glint Settings -->

@@ -24,8 +24,12 @@ internal static class ClaudeHooks
     /// <summary>The first version's flag; still accepted and recognised so older installs keep working and upgrade.</summary>
     public const string LegacyHookFlag = "--claude-hook";
 
-    /// <summary>The events Glint listens to: prompt sent / tool about to run = busy, finished or needs you = ready.</summary>
-    static readonly string[] Events = { "UserPromptSubmit", "PreToolUse", "Stop", "StopFailure", "Notification", "SessionEnd" };
+    /// <summary>
+    /// The events Glint listens to: a session opening, a prompt sent, each tool before and after it runs (what
+    /// Claude is doing), a permission prompt or question (needs you), finishing, and the session closing.
+    /// </summary>
+    static readonly string[] Events =
+        { "SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop", "StopFailure", "Notification", "SessionEnd" };
 
     /// <summary>
     /// Only the notifications that mean Claude needs you: a permission prompt or a question. Claude Code's
@@ -65,35 +69,7 @@ internal static class ClaudeHooks
         {
             if (!Console.IsInputRedirected) return 0;
             // Tool events can carry large inputs (a whole file being written); only the start matters here.
-            string json = ReadCapped(Console.OpenStandardInput(), 256 * 1024);
-            string? eventName = null, session = null;
-            try
-            {
-                using var doc = JsonDocument.Parse(json);
-                eventName = doc.RootElement.TryGetProperty("hook_event_name", out var e) ? e.GetString() : null;
-                session = doc.RootElement.TryGetProperty("session_id", out var s) ? s.GetString() : null;
-            }
-            catch (JsonException)
-            {
-                // Truncated by the cap: pull the two fields out of the text instead.
-                eventName = Field(json, "hook_event_name");
-                session = Field(json, "session_id");
-            }
-
-            string file = Path.Combine(ClaudeStatus.Folder, SafeName(session) + ".state");
-            Directory.CreateDirectory(ClaudeStatus.Folder);
-            switch (eventName)
-            {
-                case "UserPromptSubmit" or "PreToolUse":
-                    File.WriteAllText(file, "busy");
-                    break;
-                case "Stop" or "StopFailure" or "Notification":
-                    File.WriteAllText(file, "ready");
-                    break;
-                case "SessionEnd":
-                    File.Delete(file);
-                    break;
-            }
+            ClaudeSessions.Record(ReadCapped(Console.OpenStandardInput(), 256 * 1024));
         }
         catch { /* a hook must never make Claude Code report an error */ }
         return 0;
@@ -111,19 +87,6 @@ internal static class ClaudeHooks
         var discard = new byte[64 * 1024];
         while (input.Read(discard, 0, discard.Length) > 0) { }
         return Encoding.UTF8.GetString(buffer, 0, total);
-    }
-
-    static string? Field(string json, string name)
-    {
-        var m = System.Text.RegularExpressions.Regex.Match(json, "\"" + name + "\"\\s*:\\s*\"([^\"]*)\"");
-        return m.Success ? m.Groups[1].Value : null;
-    }
-
-    /// <summary>Session ids become file names, so only letters, digits, '-' and '_' are kept.</summary>
-    static string SafeName(string? session)
-    {
-        var name = new string((session ?? "").Where(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_').Take(80).ToArray());
-        return name.Length > 0 ? name : "default";
     }
 
     // ---------- installing and removing ----------

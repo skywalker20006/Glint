@@ -150,6 +150,9 @@ public partial class SettingsWindow : Window
         ShowMedia.IsChecked = s.BarShowMedia;
         ShowSpeed.IsChecked = s.BarShowSpeed;
         ShowVolume.IsChecked = s.BarShowVolume;
+        ShowMic.IsChecked = s.BarShowMic;
+        ShowWeather.IsChecked = s.BarShowWeather;
+        WeatherCityBox.Text = s.WeatherCity;
         ShowWifi.IsChecked = s.BarShowWifi;
         ShowBluetooth.IsChecked = s.BarShowBluetooth;
         ShowBattery.IsChecked = s.BarShowBattery;
@@ -186,6 +189,16 @@ public partial class SettingsWindow : Window
             ShowStatus($"Glint Search is on. Press {App.HotkeyText()} to open it.");
         else
             ShowStatus($"Glint Search is on, but {App.HotkeyText()} is taken by another app. Pick a different shortcut.", error: true);
+    }
+
+    void OnWeatherCityChanged(object sender, RoutedEventArgs e)
+    {
+        string city = WeatherCityBox.Text.Trim();
+        if (city == Settings.Data.WeatherCity) return;
+        Settings.Data.WeatherCity = city;
+        Settings.Save();
+        _ = Weather.RefreshAsync();
+        ShowStatus(city.Length > 0 ? $"Weather is now for {city}." : "Weather now follows this PC's location.");
     }
 
     void OnAllMonitorsClick(object sender, RoutedEventArgs e)
@@ -271,6 +284,10 @@ public partial class SettingsWindow : Window
         s.BarShowMedia = ShowMedia.IsChecked == true;
         s.BarShowSpeed = ShowSpeed.IsChecked == true;
         s.BarShowVolume = ShowVolume.IsChecked == true;
+        s.BarShowMic = ShowMic.IsChecked == true;
+        bool weatherWasOn = s.BarShowWeather;
+        s.BarShowWeather = ShowWeather.IsChecked == true;
+        if (s.BarShowWeather && !weatherWasOn) _ = Weather.RefreshAsync();
         s.BarShowWifi = ShowWifi.IsChecked == true;
         s.BarShowBluetooth = ShowBluetooth.IsChecked == true;
         s.BarShowBattery = ShowBattery.IsChecked == true;

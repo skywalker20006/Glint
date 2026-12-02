@@ -17,7 +17,7 @@ public partial class MainWindow : Window
     // Layout constants in device-independent pixels; must match MainWindow.xaml.
     const double PanelMaxH = 600, MarginX = 60, MarginTop = 40, WinH = 730;
     const int HotkeyId = 0x4711;
-    const int MaxApps = 4, MaxFiles = 5, MaxHints = 3, MaxFilesOnly = 12, MaxEmoji = 8, MaxWindows = 3;
+    const int MaxApps = 4, MaxFiles = 5, MaxHints = 3, MaxFilesOnly = 12, MaxEmoji = 8, MaxWindows = 3, MaxNotes = 8;
 
     readonly ObservableCollection<ResultItem> _results = new();
     IntPtr _hwnd;
@@ -301,6 +301,18 @@ public partial class MainWindow : Window
         }
         _filesOnlyRows = false;
 
+        // "note …" / "notes", and "close …" / "kill …" for a running app, take over the list.
+        if (Notes.Search(q, MaxNotes) is { } notes)
+        {
+            SetRows(notes, 0);
+            return;
+        }
+        if (CloseApps.Search(q, MaxApps) is { } closing)
+        {
+            SetRows(closing, 0);
+            return;
+        }
+
         if (Emoji.IsEmojiQuery(q, out string emojiQuery))
         {
             var emoji = Emoji.Search(emojiQuery, MaxEmoji);
@@ -516,6 +528,10 @@ public partial class MainWindow : Window
             Footer.Text = "Enter to continue";
         else if (item.GetActions != null)
             Footer.Text = "Enter to open   ·   Tab for more actions";
+        else if (item.Kind == "Note")
+            Footer.Text = "Enter to copy   ·   Tab for more actions";
+        else if (item.Kind.StartsWith("Note  ·"))
+            Footer.Text = "Enter to save";
         else if ((item.IsAnswer || item.Kind == "Emoji") && item.CopyText != null)
             Footer.Text = "Enter to copy";
         else

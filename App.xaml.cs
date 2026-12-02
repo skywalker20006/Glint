@@ -11,7 +11,7 @@ public partial class App : Application
 
     Mutex? _mutex;
     Forms.NotifyIcon? _tray;
-    string? _updateUrl; // set while the "update available" notification is showing
+    bool _updateNoticeShowing; // the "update available" notification is the one on screen
     MainWindow? _main;
     SettingsWindow? _settings;
     readonly List<TopBar> _topBars = new(); // one per monitor (or just the main one, per Settings)
@@ -72,11 +72,13 @@ public partial class App : Application
 
         CreateTray();
         SetTopBar(Settings.Data.TopBarEnabled);
-        Updater.NewVersionFound += (version, url) => Dispatcher.BeginInvoke(() =>
+        // A Windows notification, once per new version. Clicking it opens Settings, where the update row shows
+        // the new version with its "View release" button.
+        Updater.NewVersionFound += (version, _) => Dispatcher.BeginInvoke(() =>
         {
-            _updateUrl = url;
-            _tray?.ShowBalloonTip(8000, $"Glint {Updater.Short(version)} is available",
-                "Click here to see what's new and download it.", Forms.ToolTipIcon.None);
+            _updateNoticeShowing = true;
+            _tray?.ShowBalloonTip(10000, $"Glint {Updater.Short(version)} is available",
+                $"You're on {Updater.Short(Updater.Current)}. Click to open Glint Settings and get the update.", Forms.ToolTipIcon.Info);
         });
         Updater.Start();
         // Already opted in to the Claude mascot? Keep its hooks pointing at this Glint.exe (e.g. after a move).
@@ -160,13 +162,13 @@ public partial class App : Application
             ContextMenuStrip = menu,
             Visible = true,
         };
-        // A click on the "update available" notification opens the release page.
+        // A click on the "update available" notification opens Settings.
         _tray.BalloonTipClicked += (_, _) =>
         {
-            if (_updateUrl is { } url) SystemControl.OpenUri(url);
-            _updateUrl = null;
+            if (_updateNoticeShowing) OpenSettings();
+            _updateNoticeShowing = false;
         };
-        _tray.BalloonTipClosed += (_, _) => _updateUrl = null;
+        _tray.BalloonTipClosed += (_, _) => _updateNoticeShowing = false;
         _tray.MouseClick += (_, a) =>
         {
             if (a.Button != Forms.MouseButtons.Left) return;
@@ -186,7 +188,11 @@ public partial class App : Application
         }
         catch { }
         if (Current is not App app) return;
-        app.Dispatcher.BeginInvoke(() => app._tray?.ShowBalloonTip(5000, title, text, Forms.ToolTipIcon.None));
+        app.Dispatcher.BeginInvoke(() =>
+        {
+            app._updateNoticeShowing = false; // this one replaces any update notice; a click on it opens nothing
+            app._tray?.ShowBalloonTip(5000, title, text, Forms.ToolTipIcon.None);
+        });
     }
 
     public void UpdateTrayText()

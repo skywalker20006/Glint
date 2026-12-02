@@ -25,7 +25,78 @@ public partial class VolumeFlyout : BarFlyout
     protected override void Refresh()
     {
         Sync();
-        BuildApps();
+        BuildOutputs();
+        BuildApps(); // last: it resizes the panel to fit everything
+    }
+
+    // ---------- output devices ----------
+
+    /// <summary>One row per device that can play sound; shown only when there's more than one to choose from.</summary>
+    void BuildOutputs()
+    {
+        OutputPanel.Children.Clear();
+        var devices = SystemControl.OutputDevices();
+        OutputSection.Visibility = devices.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        if (devices.Count < 2) return;
+        foreach (var device in devices) OutputPanel.Children.Add(OutputRow(device));
+    }
+
+    FrameworkElement OutputRow(SystemControl.OutputDevice device)
+    {
+        var row = new Border { CornerRadius = new CornerRadius(7), Padding = new Thickness(6, 4, 6, 4), Background = Brushes.Transparent, Cursor = Cursors.Hand };
+        row.MouseEnter += (_, _) => row.SetResourceReference(Border.BackgroundProperty, "FlyHover");
+        row.MouseLeave += (_, _) => row.Background = Brushes.Transparent;
+        row.ToolTip = device.IsDefault ? "Sound is playing here" : "Play sound here";
+
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(24) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.Child = grid;
+
+        bool headphones = device.Name.Contains("headphone", StringComparison.OrdinalIgnoreCase)
+            || device.Name.Contains("headset", StringComparison.OrdinalIgnoreCase)
+            || device.Name.Contains("earbud", StringComparison.OrdinalIgnoreCase)
+            || device.Name.Contains("airpods", StringComparison.OrdinalIgnoreCase);
+        var icon = Glyph(headphones ? "" : "", 13);
+        grid.Children.Add(icon);
+
+        var name = new TextBlock
+        {
+            Text = device.Name, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center,
+            FontWeight = device.IsDefault ? FontWeights.SemiBold : FontWeights.Normal, Margin = new Thickness(4, 0, 8, 0),
+        };
+        name.SetResourceReference(TextBlock.ForegroundProperty, device.IsDefault ? "FlyText" : "FlySubtle");
+        Grid.SetColumn(name, 1);
+        grid.Children.Add(name);
+
+        if (device.IsDefault)
+        {
+            var tick = Glyph("", 12);
+            Grid.SetColumn(tick, 2);
+            grid.Children.Add(tick);
+        }
+
+        row.MouseLeftButtonUp += (_, _) =>
+        {
+            if (device.IsDefault) return;
+            if (!SystemControl.SetDefaultOutput(device.Id))
+                App.Notify("Couldn't switch the sound output", $"Windows didn't switch to {device.Name}.");
+            Refresh(); // new device: its own volume, its own apps
+            _onChanged();
+        };
+        return row;
+    }
+
+    static TextBlock Glyph(string glyph, double size)
+    {
+        var t = new TextBlock
+        {
+            Text = glyph, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = size,
+            VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center,
+        };
+        t.SetResourceReference(TextBlock.ForegroundProperty, "FlyText");
+        return t;
     }
 
     /// <summary>Reads the current level and mute state into the controls.</summary>

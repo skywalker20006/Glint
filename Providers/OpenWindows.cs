@@ -123,7 +123,7 @@ internal static class OpenWindows
     }
 
     /// <summary>Brings a window to the front, restoring it first if it's minimised.</summary>
-    static void Activate(IntPtr hwnd)
+    public static void Activate(IntPtr hwnd)
     {
         if (IsIconic(hwnd)) ShowWindow(hwnd, 9 /* SW_RESTORE */);
         // Windows only lets the foreground app hand focus on; a tap of Alt counts as input and lifts that limit.

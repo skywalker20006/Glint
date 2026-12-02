@@ -112,14 +112,144 @@ internal static class SystemControl
             try
             {
                 var device = DefaultDevice();
-                if (device == null || device.OpenPropertyStore(0 /* STGM_READ */, out var store) != 0 || store == null) return null;
-                var key = new PropertyKey { fmtid = new Guid("a45c254e-df1c-4efd-8020-67d146a850e0"), pid = 14 };
-                if (store.GetValue(ref key, out var value) != 0) return null;
-                try { return value.vt == 31 /* VT_LPWSTR */ ? Marshal.PtrToStringUni(value.pointer) : null; }
-                finally { PropVariantClear(ref value); }
+                return device == null ? null : FriendlyName(device);
             }
             catch { return null; }
         }
+    }
+
+    static string? FriendlyName(IMMDevice device)
+    {
+        if (device.OpenPropertyStore(0 /* STGM_READ */, out var store) != 0 || store == null) return null;
+        var key = new PropertyKey { fmtid = new Guid("a45c254e-df1c-4efd-8020-67d146a850e0"), pid = 14 }; // PKEY_Device_FriendlyName
+        if (store.GetValue(ref key, out var value) != 0) return null;
+        try { return value.vt == 31 /* VT_LPWSTR */ ? Marshal.PtrToStringUni(value.pointer) : null; }
+        finally { PropVariantClear(ref value); }
+    }
+
+    // ---------- choosing the output device ----------
+
+    public sealed record OutputDevice(string Id, string Name, bool IsDefault);
+
+    /// <summary>Speakers, headphones and monitors that can play sound right now, the current default marked.</summary>
+    public static List<OutputDevice> OutputDevices()
+    {
+        var list = new List<OutputDevice>();
+        try
+        {
+            string? defaultId = null;
+            if (DefaultDevice() is { } d && d.GetId(out var id) == 0) defaultId = id;
+            if (_enumerator == null || _enumerator.EnumAudioEndpoints(0 /* render */, 1 /* active */, out var devices) != 0 || devices == null)
+                return list;
+            devices.GetCount(out int count);
+            for (int i = 0; i < count; i++)
+            {
+                if (devices.Item(i, out var device) != 0 || device == null || device.GetId(out var deviceId) != 0 || deviceId == null) continue;
+                list.Add(new OutputDevice(deviceId, FriendlyName(device) ?? "Unknown device", deviceId == defaultId));
+            }
+        }
+        catch { }
+        return list.OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
+
+    /// <summary>
+    /// Makes a device the default for everything (apps, communications), like picking it in Windows' sound
+    /// settings. Uses Windows' audio policy interface, the one sound settings itself uses; false if it refused.
+    /// </summary>
+    public static bool SetDefaultOutput(string deviceId)
+    {
+        try
+        {
+            var policy = (IPolicyConfig)new PolicyConfigClient();
+            bool ok = true;
+            for (int role = 0; role < 3; role++) // console, multimedia, communications
+                ok &= policy.SetDefaultEndpoint(deviceId, role) == 0;
+            ResetAudio(); // the cached volume control belongs to the old device
+            return ok;
+        }
+        catch { return false; }
+    }
+
+    [ComImport, Guid("870af99c-171d-4f9e-af0d-e63df40c2bc9")]
+    class PolicyConfigClient { }
+
+    // Undocumented but stable since Windows 10 (and confirmed in AudioSes.dll). Only SetDefaultEndpoint is called;
+    // the methods before it just keep the vtable slots in order.
+    [ComImport, Guid("f8679f50-850a-41cf-9c72-430f290290c8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IPolicyConfig
+    {
+        [PreserveSig] int GetMixFormat();
+        [PreserveSig] int GetDeviceFormat();
+        [PreserveSig] int ResetDeviceFormat();
+        [PreserveSig] int SetDeviceFormat();
+        [PreserveSig] int GetProcessingPeriod();
+        [PreserveSig] int SetProcessingPeriod();
+        [PreserveSig] int GetShareMode();
+        [PreserveSig] int SetShareMode();
+        [PreserveSig] int GetPropertyValue();
+        [PreserveSig] int SetPropertyValue();
+        [PreserveSig] int SetDefaultEndpoint([MarshalAs(UnmanagedType.LPWStr)] string deviceId, int role);
+    }
+
+    // ---------- microphone ----------
+
+    /// <summary>Whether the default microphone is muted, or null if there is none.</summary>
+    public static bool? MicMuted
+    {
+        get
+        {
+            try { return MicVolume() is { } v && v.GetMute(out bool m) == 0 ? m : null; }
+            catch { return null; }
+        }
+    }
+
+    public static void SetMicMute(bool mute)
+    {
+        try
+        {
+            Guid ctx = Guid.Empty;
+            MicVolume()?.SetMute(mute, ref ctx);
+        }
+        catch { }
+    }
+
+    static IAudioEndpointVolume? MicVolume()
+    {
+        _enumerator ??= (IMMDeviceEnumerator)new MMDeviceEnumerator();
+        if (_enumerator.GetDefaultAudioEndpoint(1 /* capture */, 1, out var mic) != 0 || mic == null) return null;
+        Guid iid = typeof(IAudioEndpointVolume).GUID;
+        return mic.Activate(ref iid, 23, IntPtr.Zero, out object o) == 0 ? o as IAudioEndpointVolume : null;
+    }
+
+    /// <summary>
+    /// Apps using the microphone right now, from the record Windows keeps for its own privacy indicator
+    /// (Settings > Privacy > Microphone shows the same). Empty when nothing is listening.
+    /// </summary>
+    public static List<string> AppsUsingMic()
+    {
+        var apps = new List<string>();
+        try
+        {
+            using var root = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone");
+            if (root == null) return apps;
+            void Scan(RegistryKey parent, bool desktopApps)
+            {
+                foreach (string name in parent.GetSubKeyNames())
+                {
+                    if (!desktopApps && name == "NonPackaged") continue;
+                    using var app = parent.OpenSubKey(name);
+                    if (app?.GetValue("LastUsedTimeStart") is long start && start != 0 && app.GetValue("LastUsedTimeStop") is long stop && stop == 0)
+                        apps.Add(desktopApps
+                            ? System.IO.Path.GetFileNameWithoutExtension(name.Replace('#', '\\'))  // "C:#Program Files#…#Discord.exe"
+                            : name.Split('_')[0].Split('.').Last());                               // "Microsoft.WindowsSoundRecorder_8wekyb3d8bbwe"
+                }
+            }
+            Scan(root, desktopApps: false);
+            using (var desktop = root.OpenSubKey("NonPackaged"))
+                if (desktop != null) Scan(desktop, desktopApps: true);
+        }
+        catch { }
+        return apps.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     static IAudioMeterInformation? _meter;
@@ -206,7 +336,7 @@ internal static class SystemControl
     [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     interface IMMDeviceEnumerator
     {
-        [PreserveSig] int EnumAudioEndpoints(int dataFlow, int stateMask, out IntPtr devices);
+        [PreserveSig] int EnumAudioEndpoints(int dataFlow, int stateMask, out IMMDeviceCollection? devices);
         [PreserveSig] int GetDefaultAudioEndpoint(int dataFlow, int role, out IMMDevice? device);
     }
 
@@ -217,6 +347,15 @@ internal static class SystemControl
         int Activate(ref Guid iid, int clsCtx, IntPtr activationParams, [MarshalAs(UnmanagedType.IUnknown)] out object iface);
         [PreserveSig]
         int OpenPropertyStore(int access, out IPropertyStore? store);
+        [PreserveSig]
+        int GetId([MarshalAs(UnmanagedType.LPWStr)] out string? id);
+    }
+
+    [ComImport, Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IMMDeviceCollection
+    {
+        [PreserveSig] int GetCount(out int count);
+        [PreserveSig] int Item(int index, out IMMDevice? device);
     }
 
     [ComImport, Guid("886d8eeb-8cf2-4446-8d02-cdba1dbdcf99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]

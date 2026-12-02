@@ -43,6 +43,18 @@ public sealed class SettingsData
     /// </summary>
     public bool BarShowClaude { get; set; } = false;
     public bool BarShowVolume { get; set; } = true;
+    /// <summary>A mic icon while an app is using the microphone (or it's muted); click to mute.</summary>
+    public bool BarShowMic { get; set; } = true;
+    /// <summary>The temperature next to the clock, with a forecast on click (Open-Meteo, no account).</summary>
+    public bool BarShowWeather { get; set; } = true;
+    /// <summary>Where the weather is for; empty means the PC's own location (Windows location services).</summary>
+    public string WeatherCity { get; set; } = "";
+    /// <summary>"C", "F", or "auto" (from the Windows region).</summary>
+    public string WeatherUnit { get; set; } = "auto";
+    /// <summary>The elapsed time next to what Claude is doing.</summary>
+    public bool ClaudeShowTimer { get; set; } = true;
+    /// <summary>Playful words ("Pondering", "Noodling") instead of a plain "Thinking".</summary>
+    public bool ClaudeThinkingWords { get; set; } = true;
     public bool BarShowWifi { get; set; } = true;
     public bool BarShowBluetooth { get; set; } = true;
     public bool BarShowBattery { get; set; } = true;

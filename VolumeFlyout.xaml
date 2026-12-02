@@ -121,6 +121,13 @@
                            FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" Foreground="{DynamicResource FlyText}"/>
             </Grid>
 
+            <!-- where sound plays: speakers, headphones, a monitor; filled in by VolumeFlyout.Refresh -->
+            <StackPanel x:Name="OutputSection" Visibility="Collapsed">
+                <Border Height="1" Background="{DynamicResource FlyLine}" Margin="0,12,0,7"/>
+                <TextBlock Text="Output" FontWeight="SemiBold" Foreground="{DynamicResource FlyText}"/>
+                <StackPanel x:Name="OutputPanel" Margin="-6,4,-6,0"/>
+            </StackPanel>
+
             <!-- per-app volume, filled in by VolumeFlyout.Refresh -->
             <StackPanel x:Name="AppsSection" Visibility="Collapsed">
                 <Border Height="1" Background="{DynamicResource FlyLine}" Margin="0,12,0,9"/>

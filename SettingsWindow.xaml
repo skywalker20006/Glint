@@ -311,16 +311,26 @@
                                 <CheckBox x:Name="ShowMedia" Content="Now playing (Spotify)" Click="OnItemClick"/>
                                 <CheckBox x:Name="ShowSpeed" Content="Network speed" Click="OnItemClick"/>
                                 <CheckBox x:Name="ShowVolume" Content="Volume" Click="OnItemClick"/>
+                                <CheckBox x:Name="ShowMic" Content="Microphone" Click="OnItemClick"
+                                          ToolTip="Shows while an app is using your microphone, with a click to mute it."/>
                                 <CheckBox x:Name="ShowWifi" Content="Wi-Fi" Click="OnItemClick"/>
                             </StackPanel>
                             <StackPanel Grid.Column="1">
                                 <CheckBox x:Name="ShowBluetooth" Content="Bluetooth" Click="OnItemClick"/>
                                 <CheckBox x:Name="ShowBattery" Content="Battery" Click="OnItemClick"/>
                                 <CheckBox x:Name="ShowNotifications" Content="Notifications" Click="OnItemClick"/>
+                                <CheckBox x:Name="ShowWeather" Content="Weather" Click="OnItemClick"
+                                          ToolTip="The temperature next to the clock, from Open-Meteo. Click it for the forecast."/>
                                 <CheckBox x:Name="ShowClaude" Content="Claude mascot" Click="OnClaudeMascotClick"
                                           ToolTip="Spins while Claude is working and pulses orange when Claude is ready for you."/>
                             </StackPanel>
                         </Grid>
+                        <TextBlock Text="Weather for" Style="{StaticResource Label}" Margin="0,14,0,6"/>
+                        <TextBox x:Name="WeatherCityBox" Padding="10,6" FontSize="13.5" Background="#14FFFFFF" Foreground="White"
+                                 BorderBrush="#33FFFFFF" CaretBrush="White" LostFocus="OnWeatherCityChanged"
+                                 ToolTip="A city, like “Colombo” or “London”. Leave it empty to use this PC's location."/>
+                        <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
+                                   Text="Type a city, or leave it empty to use this PC's location. Only that place is sent, to Open-Meteo."/>
                         <CheckBox x:Name="AllMonitorsBox" Content="Show on every monitor" Margin="0,12,0,0"
                                   Click="OnAllMonitorsClick"
                                   ToolTip="Off puts Skyline on your main monitor only."/>

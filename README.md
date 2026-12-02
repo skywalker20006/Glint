@@ -37,6 +37,8 @@ Alt + Shift + Space, Ctrl + Shift + Space or Alt + Win + Space, and you can chan
 | `> report` or `files report` | Only files and folders, with more of them. (`file` on its own still finds File Explorer.) |
 | `chrome`, `budget.xlsx` | Open windows that match, to switch straight to them. |
 | `:fire` or `emoji party` | Emoji, in colour. Enter copies one. |
+| `close discord`, `kill chrome` | Closes a running app, after you confirm: normally (like its X) or forced. |
+| `note buy milk`, `notes` | Saves a quick note; `notes` lists them and `notes milk` searches them. Enter copies one. |
 | `(12.5 + 7) * 3^2`, `150 + 10%`, `sqrt(2)` | The answer. Enter copies it. |
 | `5 km to mi`, `72 f in c`, `2 acres to perches` | Unit conversions (length, weight, volume, area, speed, time, data, temperature, energy, pressure, power). |
 | `100 usd to lkr`, `€50` | Currency conversions with daily rates. |
@@ -72,10 +74,16 @@ To keep it on your main monitor only, untick **Settings → Skyline → Show on 
 
 - **Left:** a Glint button, and what's playing on Spotify: cover, song and a waveform that follows the real
   bass, mids and treble of the music, tinted with the album's colour. Click it for playback controls.
-- **Middle:** date and time. Click for the Windows calendar and notifications.
-- **Right:** network speed (click for data used since your PC started), volume (click for the main slider and
-  a slider for each app playing sound; click an app's icon to mute it; scroll to adjust), Bluetooth, Wi-Fi and battery (click for Quick Settings), notifications, the optional Claude
-  mascot and Glint's settings.
+- **Middle:** date and time (click for the Windows calendar and notifications), and the weather: the
+  temperature now, and a click for today and the next four days.
+- **Right:** the optional Claude mascot, network speed (click for data used since your PC started), a
+  microphone icon while an app is using your mic (click to mute it), volume (click for the main slider, a
+  list of outputs to switch between speakers, headphones and monitors, and a slider for each app playing
+  sound; scroll to adjust), Bluetooth, Wi-Fi and battery (click for Quick Settings), notifications and
+  Glint's settings.
+
+The weather comes from [Open-Meteo](https://open-meteo.com) (free, no account). Type your city in
+**Settings → Skyline → Weather for**, or leave it empty to use your PC's location; only that place is sent.
 
 Choose its material (Blur, Acrylic, Mica or Solid) and what it shows in **Settings → Skyline**, or turn it off.
 
@@ -84,10 +92,19 @@ Choose its material (Blur, Acrylic, Mica or Solid) and what it shows in **Settin
 ## Claude mascot (optional)
 
 If you use [Claude Code](https://claude.com/claude-code), Skyline can show a small mascot that spins while
-Claude is working and flashes the bar orange when Claude is done or needs you. It's **off by default**.
+Claude is working and flashes the bar orange when Claude is done or needs you. Next to it, Skyline shows what
+Claude is doing right now (*Running command*, *Searching the web*, *Awaiting permission*…) and for how long.
+It's **off by default**.
+
+With several sessions at once (a few terminals, or a terminal and the desktop app), Skyline shows the one
+that matters most: a session waiting for your permission is never hidden behind one that's still thinking,
+and a small **+1** says others are running. Click the mascot for every session, with its project, branch,
+timer and where it runs (CLI, APP or IDE); click one to jump to its window. The same list has switches for
+the timer and for playful thinking words (*Pondering*, *Noodling*) instead of a plain *Thinking*.
 
 Turning it on in Settings adds a few hooks to Claude Code's settings file (`~/.claude/settings.json`), after
-asking you. They only tell Glint "busy" or "ready"; nothing you type is stored or sent anywhere. Your other
+asking you. They tell Glint which tool Claude is using and when a turn starts and ends, which stays on your
+PC in `%APPDATA%\Glint\claude`. Your prompts aren't stored, and nothing is sent anywhere. Your other
 Claude Code settings and hooks are left as they are, a backup is saved first, and turning the mascot off
 removes Glint's hooks again. It works with Claude Code (terminal, the desktop app's Code tab, editor
 extensions), not with regular chats.

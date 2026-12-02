@@ -72,6 +72,8 @@ public partial class TopBar : Window
         _statusTimer.Start();
         StartMedia();
         StartClaude();
+        Weather.Changed += OnWeatherChanged;
+        ShowWeather();
     }
 
     // ---------- docking ----------
@@ -117,6 +119,10 @@ public partial class TopBar : Window
         _volumeFlyout?.Dispose();
         _networkFlyout?.Dispose();
         _mediaFlyout?.Dispose();
+        _claudeFlyout?.Dispose();
+        _weatherFlyout?.Dispose();
+        Weather.Changed -= OnWeatherChanged;
+        _claudeClock.Stop();
         _sparkTimer.Stop();
         _claude?.Dispose();
         SetWaveRunning(false);
@@ -166,6 +172,9 @@ public partial class TopBar : Window
             _volumeFlyout?.Close();
             _networkFlyout?.Close();
             _mediaFlyout?.Close();
+            _claudeFlyout?.Close();
+            _weatherFlyout?.Close();
+            _claudeClock.Stop();
             SetWaveRunning(false);
             _sparkTimer.Stop();
             ReadyFlash.BeginAnimation(OpacityProperty, null);
@@ -247,9 +256,12 @@ public partial class TopBar : Window
         _volumeFlyout?.ApplyTheme(dark);
         _networkFlyout?.ApplyTheme(dark);
         _mediaFlyout?.ApplyTheme(dark);
+        _claudeFlyout?.ApplyTheme(dark);
+        _weatherFlyout?.ApplyTheme(dark);
 
         UpdateNowPlaying();
         if (ClaudeSpark.Data != null) UpdateClaudeVisibility();
+        if (IsLoaded) ShowWeather();
         GlintButton.Visibility = s.LauncherEnabled ? Visibility.Visible : Visibility.Collapsed;
         SpeedPanel.Visibility = s.BarShowSpeed ? Visibility.Visible : Visibility.Collapsed;
         VolumeButton.Visibility = s.BarShowVolume ? Visibility.Visible : Visibility.Collapsed;
@@ -377,8 +389,11 @@ public partial class TopBar : Window
 
             if (profile != null && profile.IsWlanConnectionProfile)
             {
+                // Windows reports 0-5 bars but the icon has 4 arcs, and Windows' own icon is full from 4 bars up
+                // (92% signal reads as 4). Light whole arcs to match, not a fraction of the fan.
                 byte bars = profile.GetSignalBars() ?? 5;
-                level = Math.Clamp(bars / 5.0, 0.2, 1);
+                int arcs = bars >= 4 ? 4 : Math.Max((int)bars, 1);
+                level = arcs / 4.0;
                 tip = $"Wi-Fi: {profile.ProfileName}";
                 if (connectivity != NetworkConnectivityLevel.InternetAccess) tip += " (no internet)";
             }
@@ -455,7 +470,8 @@ public partial class TopBar : Window
     void UpdateFast()
     {
         var s = Settings.Data;
-        if (!s.BarShowSpeed && !s.BarShowVolume) { _fastTimer.Stop(); return; }
+        if (!s.BarShowMic) MicButton.Visibility = Visibility.Collapsed;
+        if (!s.BarShowSpeed && !s.BarShowVolume && !s.BarShowMic) { _fastTimer.Stop(); return; }
         if (!_fastTimer.IsEnabled)
         {
             _fastTimer.Tick -= OnFastTick;
@@ -472,13 +488,16 @@ public partial class TopBar : Window
         {
             UpText.Text = $"↑ {NetSpeed.Format(up)} Mbps";
             DownText.Text = $"↓ {NetSpeed.Format(down)} Mbps";
+            FitSpeedWidth();
         }
         else if (UpText.Text.Length == 0)
         {
             UpText.Text = "↑ 0 Mbps";
             DownText.Text = "↓ 0 Mbps";
+            FitSpeedWidth();
         }
         if (Settings.Data.BarShowVolume) UpdateVolume();
+        if (Settings.Data.BarShowMic) UpdateMic();
         if (_networkFlyout?.IsOpen == true) _networkFlyout.Sync();
     }
 
@@ -511,6 +530,126 @@ public partial class TopBar : Window
         }
         VolumeIcon.Text = muted ? "" : level == 0 ? "" : level <= 33 ? "" : level <= 66 ? "" : "";
         VolumeButton.ToolTip = muted ? $"Muted ({level}%)" : $"Volume {level}%";
+    }
+
+    // ---------- weather ----------
+
+    WeatherFlyout? _weatherFlyout;
+    ResultItem? _weatherIcon; // the colour emoji, drawn by the icon loader
+
+    void OnWeatherChanged() => Dispatcher.BeginInvoke(() =>
+    {
+        ShowWeather();
+        _weatherFlyout?.Rebuild();
+    });
+
+    /// <summary>The emoji and temperature next to the clock; hidden until there's weather (or a reason there isn't).</summary>
+    void ShowWeather()
+    {
+        if (!Settings.Data.BarShowWeather)
+        {
+            WeatherButton.Visibility = Visibility.Collapsed;
+            return;
+        }
+        Weather.Start();
+        var r = Weather.Latest;
+        if (r == null && Weather.Problem == null)
+        {
+            WeatherButton.Visibility = Visibility.Collapsed; // first fetch still on its way
+            return;
+        }
+        WeatherButton.Visibility = Visibility.Visible;
+        if (r == null)
+        {
+            SetWeatherIcon("🌡️");
+            WeatherTemp.Text = "—";
+            WeatherButton.ToolTip = Weather.Problem;
+            return;
+        }
+        var (text, emoji) = Weather.Describe(r.Code, r.IsDay);
+        SetWeatherIcon(emoji);
+        WeatherTemp.Text = Weather.Degrees(r.Temperature);
+        WeatherButton.ToolTip = $"{Weather.Degrees(r.Temperature)} and {text.ToLowerInvariant()} in {r.Place}. Click for the forecast.";
+    }
+
+    void SetWeatherIcon(string emoji)
+    {
+        if (_weatherIcon?.IconKey == "emoji:" + emoji) return;
+        _weatherIcon = new ResultItem { IconKey = "emoji:" + emoji };
+        WeatherIcon.SetBinding(System.Windows.Controls.Image.SourceProperty,
+            new System.Windows.Data.Binding(nameof(ResultItem.Icon)) { Source = _weatherIcon });
+        IconLoader.Load(_weatherIcon);
+    }
+
+    void OnWeatherClick(object sender, MouseButtonEventArgs e)
+    {
+        _weatherFlyout ??= new WeatherFlyout();
+        if (_weatherFlyout.IsOpen)
+        {
+            _weatherFlyout.Close();
+            return;
+        }
+        var corner = WeatherButton.PointToScreen(new Point(WeatherButton.ActualWidth / 2, WeatherButton.ActualHeight));
+        _weatherFlyout.ApplyTheme(IsDark());
+        _weatherFlyout.Open((int)corner.X, _rect.Bottom + (int)Math.Round(6 * DpiScale()), _rect.Right);
+    }
+
+    double _speedWidth;
+    DateTime? _speedNarrowerSince;
+
+    /// <summary>
+    /// Sizes the speed readout to its text. It widens at once for a longer number, but narrows only once the
+    /// text has stayed shorter for a few seconds, so a speed flickering between "0" and "12.4" doesn't make
+    /// everything to its left hop back and forth.
+    /// </summary>
+    void FitSpeedWidth()
+    {
+        var infinite = new Size(double.PositiveInfinity, double.PositiveInfinity);
+        UpText.Measure(infinite);
+        DownText.Measure(infinite);
+        double need = Math.Ceiling(Math.Max(UpText.DesiredSize.Width, DownText.DesiredSize.Width));
+        if (need > _speedWidth)
+        {
+            _speedWidth = need;
+            _speedNarrowerSince = null;
+        }
+        else if (need < _speedWidth - 0.5)
+        {
+            _speedNarrowerSince ??= DateTime.UtcNow;
+            if (DateTime.UtcNow - _speedNarrowerSince > TimeSpan.FromSeconds(8))
+            {
+                _speedWidth = need;
+                _speedNarrowerSince = null;
+            }
+        }
+        else _speedNarrowerSince = null;
+        SpeedBox.Width = _speedWidth;
+    }
+
+    /// <summary>
+    /// The mic icon: hidden while nothing is listening, a mic with an orange dot while an app is, struck through
+    /// while muted (so a muted mic is never forgotten).
+    /// </summary>
+    void UpdateMic()
+    {
+        var apps = SystemControl.AppsUsingMic();
+        bool muted = SystemControl.MicMuted == true;
+        bool show = Settings.Data.BarShowMic && (apps.Count > 0 || muted);
+        MicButton.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        if (!show) return;
+        MicSlash.Visibility = muted ? Visibility.Visible : Visibility.Collapsed;
+        MicLive.Visibility = apps.Count > 0 && !muted ? Visibility.Visible : Visibility.Collapsed;
+        MicIcon.Opacity = muted ? 0.75 : 1;
+        string who = apps.Count == 0 ? "" : string.Join(", ", apps) + (apps.Count == 1 ? " is" : " are") + " using your microphone.";
+        MicButton.ToolTip = muted
+            ? "Microphone muted. " + (who.Length > 0 ? who + " " : "") + "Click to unmute."
+            : who + " Click to mute.";
+    }
+
+    void OnMicClick(object sender, MouseButtonEventArgs e)
+    {
+        SystemControl.SetMicMute(SystemControl.MicMuted != true);
+        UpdateMic();
     }
 
     void OnVolumeWheel(object sender, MouseWheelEventArgs e)
@@ -704,6 +843,8 @@ public partial class TopBar : Window
     ClaudeStatus? _claude;
     readonly System.Windows.Threading.DispatcherTimer _sparkTimer = new(System.Windows.Threading.DispatcherPriority.Render);
     readonly System.Diagnostics.Stopwatch _sparkClock = new();
+    readonly DispatcherTimer _claudeClock = new() { Interval = TimeSpan.FromSeconds(1) };
+    ClaudeFlyout? _claudeFlyout;
 
     ClaudeStatus.State? _lastClaudeState;
 
@@ -752,6 +893,7 @@ public partial class TopBar : Window
     {
         ClaudeSpark.Data = SparkShape();
         _sparkTimer.Tick += OnSparkTick;
+        _claudeClock.Tick += (_, _) => UpdateClaudeLabel();
         UpdateClaudeVisibility();
     }
 
@@ -777,20 +919,14 @@ public partial class TopBar : Window
     void ShowClaudeState()
     {
         var state = _claude?.Current ?? ClaudeStatus.State.Idle;
-        if (state == ClaudeStatus.State.Ready && _lastClaudeState is { } before && before != ClaudeStatus.State.Ready
-            && Settings.Data.BarShowClaude && !_fullscreenHidden)
+        bool needsYou = state is ClaudeStatus.State.Ready or ClaudeStatus.State.Permission;
+        // Flash the bar the moment a session finishes or starts waiting for you.
+        if (needsYou && _lastClaudeState is { } before && before != state && Settings.Data.BarShowClaude && !_fullscreenHidden)
             FlashBar();
         _lastClaudeState = state;
         bool animate = state != ClaudeStatus.State.Idle && Settings.Data.BarShowClaude && !_fullscreenHidden;
 
         ClaudeSpark.Opacity = state == ClaudeStatus.State.Idle ? 0.55 : 1;
-        ClaudeButton.ToolTip = state switch
-        {
-            ClaudeStatus.State.Busy => "Claude is working…",
-            ClaudeStatus.State.Ready => "Claude is ready for you. Click to open Claude.",
-            _ => "Claude is idle",
-        };
-
         if (animate)
         {
             // Spinning steps along at 12 a second like a terminal spinner; the pulse needs a little more to look smooth.
@@ -801,9 +937,44 @@ public partial class TopBar : Window
         {
             _sparkTimer.Stop();
         }
-        if (state != ClaudeStatus.State.Ready) { SparkGlow.Opacity = 0; SparkScale.ScaleX = SparkScale.ScaleY = 1; }
+        if (!needsYou) { SparkGlow.Opacity = 0; SparkScale.ScaleX = SparkScale.ScaleY = 1; }
         if (state != ClaudeStatus.State.Busy) SparkSpin.Angle = 0;
         OnSparkTick(null, EventArgs.Empty);
+        UpdateClaudeLabel();
+        _claudeFlyout?.Rebuild();
+    }
+
+    /// <summary>The words and timer next to the mascot, for the most important session. Ticks once a second.</summary>
+    void UpdateClaudeLabel()
+    {
+        var now = DateTime.UtcNow;
+        var top = _claude?.Top;
+        var state = _claude?.Current ?? ClaudeStatus.State.Idle;
+        bool show = Settings.Data.BarShowClaude && top != null && state != ClaudeStatus.State.Idle && !_fullscreenHidden;
+        if (!show)
+        {
+            ClaudeLabel.Visibility = ClaudeTimer.Visibility = ClaudeCount.Visibility = Visibility.Collapsed;
+            ClaudeButton.ToolTip = "Claude is idle. Click to see your sessions.";
+            _claudeClock.Stop();
+            return;
+        }
+
+        string label = ClaudeStatus.Label(top!, now);
+        ClaudeLabel.Text = label;
+        ClaudeLabel.Visibility = Visibility.Visible;
+        var elapsed = ClaudeStatus.Elapsed(top!, now);
+        ClaudeTimer.Visibility = Settings.Data.ClaudeShowTimer && elapsed != null ? Visibility.Visible : Visibility.Collapsed;
+        if (elapsed is { } t) ClaudeTimer.Text = ClaudeStatus.FormatElapsed(t);
+
+        // Other sessions that are also busy or waiting: a small "+1" so they aren't forgotten.
+        int others = _claude!.Sessions.Count(s => s != top && ClaudeStatus.StateOf(s, now) != ClaudeStatus.State.Idle);
+        ClaudeCount.Visibility = others > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ClaudeCountText.Text = "+" + others;
+
+        string where = top!.Project.Length > 0 ? top.Project + (top.Branch.Length > 0 ? " · " + top.Branch : "") : "Claude";
+        string detail = top.Detail.Length > 0 ? "\n" + top.Detail : "";
+        ClaudeButton.ToolTip = $"{where}: {label}{detail}" + (others > 0 ? $"\n{others} more session{(others == 1 ? "" : "s")} running. Click to see them." : "\nClick to see your sessions.");
+        if (!_claudeClock.IsEnabled) _claudeClock.Start();
     }
 
     void OnSparkTick(object? sender, EventArgs e)
@@ -817,7 +988,7 @@ public partial class TopBar : Window
                 double breathe = 0.88 + 0.12 * Math.Sin(t * 5.2);
                 SparkScale.ScaleX = SparkScale.ScaleY = breathe;
                 break;
-            case ClaudeStatus.State.Ready:
+            case ClaudeStatus.State.Ready or ClaudeStatus.State.Permission:
                 // A warm orange heartbeat: grows slightly and glows, about once a second.
                 double beat = 0.5 - 0.5 * Math.Cos(t * Math.PI * 2 / 1.15);
                 SparkScale.ScaleX = SparkScale.ScaleY = 1 + 0.16 * beat;
@@ -826,27 +997,20 @@ public partial class TopBar : Window
         }
     }
 
-    /// <summary>Brings the Claude app to the front and stops the "ready" pulse.</summary>
+    /// <summary>Opens the sessions list (and stops the "finished" pulse: you've seen it).</summary>
     void OnClaudeClick(object sender, MouseButtonEventArgs e)
     {
         _claude?.Acknowledge();
-        try
+        _claudeFlyout ??= new ClaudeFlyout(() => _claude, () => { UpdateClaudeLabel(); });
+        if (_claudeFlyout.IsOpen)
         {
-            var claude = System.Diagnostics.Process.GetProcessesByName("Claude")
-                .FirstOrDefault(p => p.MainWindowHandle != IntPtr.Zero);
-            if (claude == null) return;
-            IntPtr hwnd = claude.MainWindowHandle;
-            if (IsIconic(hwnd)) ShowWindow(hwnd, 9 /* SW_RESTORE */);
-            Native.SetForegroundWindow(hwnd);
+            _claudeFlyout.Close();
+            return;
         }
-        catch { }
+        var corner = ClaudeButton.PointToScreen(new Point(ClaudeButton.ActualWidth / 2, ClaudeButton.ActualHeight));
+        _claudeFlyout.ApplyTheme(IsDark());
+        _claudeFlyout.Open((int)corner.X, _rect.Bottom + (int)Math.Round(6 * DpiScale()), _rect.Right);
     }
-
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
-    static extern bool IsIconic(IntPtr hWnd);
-
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
-    static extern bool ShowWindow(IntPtr hWnd, int cmd);
 
     // ---------- clicks ----------
 

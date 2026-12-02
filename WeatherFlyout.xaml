@@ -1,0 +1,68 @@
+<local:BarFlyout x:Class="Glint.WeatherFlyout"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Glint"
+        Title="Glint Weather" Width="300" Height="200"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ShowInTaskbar="False" Topmost="True" ResizeMode="NoResize"
+        WindowStartupLocation="Manual" UseLayoutRounding="True"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="12.5">
+
+    <local:BarFlyout.Resources>
+        <SolidColorBrush x:Key="FlyText" Color="#F2FFFFFF"/>
+        <SolidColorBrush x:Key="FlySubtle" Color="#A6FFFFFF"/>
+        <SolidColorBrush x:Key="FlyTint" Color="#B31E1E22"/>
+        <SolidColorBrush x:Key="FlyHover" Color="#24FFFFFF"/>
+        <SolidColorBrush x:Key="FlyLine" Color="#1FFFFFFF"/>
+    </local:BarFlyout.Resources>
+
+    <Grid x:Name="Root" Margin="12">
+        <Border x:Name="CardBorder" CornerRadius="16" Background="{DynamicResource FlyTint}">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="20" ShadowDepth="5" Direction="270" Opacity="0.3"/>
+            </Border.Effect>
+        </Border>
+        <Border CornerRadius="16" BorderThickness="1" IsHitTestVisible="False">
+            <Border.BorderBrush>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                    <GradientStop Color="#80FFFFFF" Offset="0"/>
+                    <GradientStop Color="#1FFFFFFF" Offset="0.4"/>
+                    <GradientStop Color="#4DFFFFFF" Offset="1"/>
+                </LinearGradientBrush>
+            </Border.BorderBrush>
+        </Border>
+
+        <StackPanel Margin="16,12,16,12">
+            <TextBlock x:Name="PlaceText" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource FlySubtle}"
+                       TextTrimming="CharacterEllipsis"/>
+
+            <!-- now -->
+            <Grid x:Name="NowPanel" Margin="0,8,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Image x:Name="NowIcon" Width="42" Height="42" RenderOptions.BitmapScalingMode="HighQuality" VerticalAlignment="Center"/>
+                <TextBlock x:Name="NowTemp" Grid.Column="1" FontSize="34" FontWeight="SemiBold" Margin="10,0,12,0"
+                           VerticalAlignment="Center" Foreground="{DynamicResource FlyText}"/>
+                <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                    <TextBlock x:Name="NowText" FontWeight="SemiBold" Foreground="{DynamicResource FlyText}"/>
+                    <TextBlock x:Name="NowDetail" FontSize="11.5" Foreground="{DynamicResource FlySubtle}" TextWrapping="Wrap"/>
+                </StackPanel>
+            </Grid>
+
+            <TextBlock x:Name="ProblemText" TextWrapping="Wrap" Margin="0,8,0,4" Foreground="{DynamicResource FlyText}"
+                       Visibility="Collapsed"/>
+
+            <Border x:Name="DaysLine" Height="1" Background="{DynamicResource FlyLine}" Margin="0,12,0,6"/>
+            <StackPanel x:Name="DaysPanel"/>
+
+            <Grid Margin="0,10,0,0">
+                <TextBlock x:Name="Footer" FontSize="10.5" Foreground="{DynamicResource FlySubtle}" VerticalAlignment="Center"/>
+                <TextBlock Text="Change place" FontSize="11" Foreground="{DynamicResource FlyText}" HorizontalAlignment="Right"
+                           VerticalAlignment="Center" Cursor="Hand" TextDecorations="Underline" MouseLeftButtonUp="OnPlaceClick"/>
+            </Grid>
+        </StackPanel>
+    </Grid>
+</local:BarFlyout>
