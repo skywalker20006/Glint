@@ -308,7 +308,7 @@ public partial class TopBar : Window
         catch { return ""; }
     }
 
-    static bool TransparencyEnabled()
+    internal static bool TransparencyEnabled()
     {
         try
         {
@@ -516,7 +516,7 @@ public partial class TopBar : Window
         _networkFlyout.Open((int)corner.X, _rect.Bottom + (int)Math.Round(6 * DpiScale()), _rect.Right);
     }
 
-    static bool IsDark() => Settings.Data.Theme switch { "Dark" => true, "Light" => false, _ => SystemControl.IsDarkMode };
+    internal static bool IsDark() => Settings.Data.Theme switch { "Dark" => true, "Light" => false, _ => SystemControl.IsDarkMode };
 
     void UpdateVolume()
     {

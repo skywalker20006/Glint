@@ -1,0 +1,76 @@
+<Window x:Class="Glint.Dock"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Glint Dock" Width="10" Height="10"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ShowInTaskbar="False" Topmost="True" ResizeMode="NoResize" ShowActivated="False"
+        WindowStartupLocation="Manual" AllowDrop="True"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="12.5">
+
+    <Window.Resources>
+        <!-- Right-click menus. Their colours are set per theme on each menu (Dock.NewMenu). -->
+        <Style x:Key="DockMenu" TargetType="ContextMenu">
+            <Setter Property="OverridesDefaultStyle" Value="True"/>
+            <Setter Property="SnapsToDevicePixels" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ContextMenu">
+                        <Border Background="{DynamicResource MenuBack}" BorderBrush="{DynamicResource MenuLine}"
+                                BorderThickness="1" CornerRadius="9" Padding="5" Margin="0,0,10,10">
+                            <Border.Effect>
+                                <DropShadowEffect BlurRadius="14" ShadowDepth="3" Opacity="0.3"/>
+                            </Border.Effect>
+                            <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="DockMenuItem" TargetType="MenuItem">
+            <Setter Property="OverridesDefaultStyle" Value="True"/>
+            <!-- On the item itself: its header text inherits from the item, not from the template. -->
+            <Setter Property="Foreground" Value="{DynamicResource MenuText}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="MenuItem">
+                        <Border x:Name="Bd" Background="Transparent" CornerRadius="5" Padding="10,5,18,6" MinWidth="180">
+                            <ContentPresenter ContentSource="Header" RecognizesAccessKey="False"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource MenuHover}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.55"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="DockMenuSeparator" TargetType="Separator">
+            <Setter Property="OverridesDefaultStyle" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Separator">
+                        <Border Height="1" Margin="8,4" Background="{DynamicResource MenuLine}"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <!-- Everything is placed by Dock.Relayout, in device-independent pixels. -->
+    <Canvas x:Name="Root">
+        <!-- With auto-hide on: an almost invisible strip along the screen edge that brings the dock back. -->
+        <Rectangle x:Name="HotEdge" Fill="#01000000" Visibility="Collapsed"/>
+        <Border x:Name="Panel" BorderThickness="1" MouseRightButtonUp="OnPanelRightClick"/>
+        <Canvas x:Name="Items"/>
+        <!-- the app's name above the icon under the mouse -->
+        <Border x:Name="Label" Visibility="Collapsed" CornerRadius="7" Padding="10,4,10,5" IsHitTestVisible="False">
+            <TextBlock x:Name="LabelText" FontSize="12.5"/>
+        </Border>
+    </Canvas>
+</Window>

@@ -23,7 +23,7 @@ internal static class IconLoader
     public static void Load(ResultItem item)
     {
         if (item.IconKey == null || item.Icon != null) return;
-        if (Cache.TryGetValue(item.IconKey, out var cached)) item.Icon = cached;
+        if (Cache.TryGetValue(CacheKey(item), out var cached)) item.Icon = cached;
         else Queue.Add(item);
     }
 
@@ -32,25 +32,27 @@ internal static class IconLoader
         foreach (var item in Queue.GetConsumingEnumerable())
         {
             string key = item.IconKey!;
-            if (!Cache.TryGetValue(key, out var img))
+            if (!Cache.TryGetValue(CacheKey(item), out var img))
             {
                 if (Cache.Count > 3000) Cache.Clear();
-                try { img = key.StartsWith("emoji:") ? EmojiImages.Render(key[6..]) : LoadIcon(key, item.IconIsFile); }
+                try { img = key.StartsWith("emoji:") ? EmojiImages.Render(key[6..]) : LoadIcon(key, item.IconIsFile, item.IconSize); }
                 catch { img = null; }
-                Cache[key] = img;
+                Cache[CacheKey(item)] = img;
             }
             item.Icon = img;
         }
     }
 
-    static ImageSource? LoadIcon(string parsingName, bool iconOnly)
+    static string CacheKey(ResultItem item) => item.IconSize == 64 ? item.IconKey! : item.IconKey + "@" + item.IconSize;
+
+    static ImageSource? LoadIcon(string parsingName, bool iconOnly, int size)
     {
         Guid iid = typeof(Native.IShellItemImageFactory).GUID;
         if (Native.SHCreateItemFromParsingName(parsingName, IntPtr.Zero, ref iid, out var factory) != 0 || factory == null)
             return null;
         try
         {
-            if (factory.GetImage(new Native.SIZE { cx = 64, cy = 64 }, iconOnly ? SIIGBF_ICONONLY : 0, out var hbm) != 0 || hbm == IntPtr.Zero)
+            if (factory.GetImage(new Native.SIZE { cx = size, cy = size }, iconOnly ? SIIGBF_ICONONLY : 0, out var hbm) != 0 || hbm == IntPtr.Zero)
                 return null;
             try { return FromHBitmap(hbm); }
             finally { Native.DeleteObject(hbm); }

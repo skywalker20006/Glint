@@ -1,0 +1,312 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Shapes;
+
+namespace Glint;
+
+/// <summary>
+/// The dock's widgets, on its left before a divider: the weather, and what's playing (whatever Windows' media
+/// controls show: Spotify, a YouTube video in the browser, a music app) with previous / play-pause / next.
+/// Each is optional in Settings → Dock, and shows only when it has something to show.
+/// Along a bottom dock they're wide cards; on a side dock they're compact squares.
+/// Nothing here polls: the weather updates every 30 minutes (shared with Skyline), and the media card changes
+/// only when Windows reports a new track or play / pause.
+/// </summary>
+public partial class Dock
+{
+    const string WeatherKey = "w:weather", MediaKey = "w:media";
+
+    MediaWatcher? _media;
+    MediaWatcher.Track? _track;
+    Tile? _weatherTile, _mediaTile;
+    string _widgetSig = "";
+
+    void StartWidgets()
+    {
+        if (Settings.Data.DockWidgetWeather)
+        {
+            Weather.Changed += OnWeatherChanged;
+            Weather.Start();
+        }
+        if (Settings.Data.DockWidgetMedia)
+        {
+            _media = new MediaWatcher(anyPlayer: true);
+            _media.Changed += OnMediaChanged;
+            _media.Start();
+        }
+    }
+
+    void StopWidgets()
+    {
+        Weather.Changed -= OnWeatherChanged;
+        if (_media == null) return;
+        _media.Changed -= OnMediaChanged;
+        _media.Stop();
+        _media = null;
+    }
+
+    bool HasWeather => Settings.Data.DockWidgetWeather && Weather.Latest != null;
+    bool HasMedia => _media != null && _track != null;
+    string WidgetSig => (HasWeather ? "W" : "") + (HasMedia ? "M" : "");
+
+    void OnWeatherChanged() => Dispatcher.BeginInvoke(WidgetsChanged);
+
+    void OnMediaChanged() => Dispatcher.BeginInvoke(() =>
+    {
+        _track = _media?.Current;
+        WidgetsChanged();
+    });
+
+    /// <summary>A widget appearing or going away re-lays the dock; new content only refills its card.</summary>
+    void WidgetsChanged()
+    {
+        if (_closed || _hwnd == IntPtr.Zero) return;
+        if (WidgetSig != _widgetSig)
+        {
+            Rebuild(true);
+            return;
+        }
+        if (_weatherTile != null) FillWidget(_weatherTile);
+        if (_mediaTile != null) FillWidget(_mediaTile);
+    }
+
+    /// <summary>Adds the widget tiles (and their divider) at the left of the dock, after Start.</summary>
+    void AddWidgets()
+    {
+        _widgetSig = WidgetSig;
+        _weatherTile = HasWeather ? Add(Kind.Widget, null, "Weather", WeatherKey) : null;
+        _mediaTile = HasMedia ? Add(Kind.Widget, null, "Now playing", MediaKey) : null;
+        if (_weatherTile != null || _mediaTile != null) Add(Kind.Separator, null, "", "sep0");
+    }
+
+    /// <summary>How long a widget is along the dock, in icon sizes.</summary>
+    double WidgetFactor(Tile t) => Vertical ? 1 : t.Key == WeatherKey ? 2.9 : 3.5;
+
+    /// <summary>Fills a widget's card with the latest weather or track.</summary>
+    void FillWidget(Tile t)
+    {
+        if (t.View is not Grid host) return;
+        host.Children.Clear();
+        if (t.Key == WeatherKey && Weather.Latest is { } report) host.Children.Add(WeatherCard(report, t));
+        else if (t.Key == MediaKey && _track is { } track) host.Children.Add(MediaCard(track, t));
+    }
+
+    // ---------- weather ----------
+
+    FrameworkElement WeatherCard(Weather.Report r, Tile t)
+    {
+        var (text, emoji) = Weather.Describe(r.Code, r.IsDay);
+        string city = r.Place.Split(',')[0].Trim();
+        string high = r.Days.Count > 0 ? $" · H {Weather.Degrees(r.Days[0].High)} L {Weather.Degrees(r.Days[0].Low)}" : "";
+        t.Name = $"{text} in {city}, feels like {Weather.Degrees(r.FeelsLike)}{high}";
+
+        double s = _icon;
+        var card = new Border
+        {
+            CornerRadius = new CornerRadius(s * 0.24),
+            ClipToBounds = true,
+            Background = r.IsDay
+                ? new LinearGradientBrush(Color.FromRgb(0x5D, 0xB2, 0xF7), Color.FromRgb(0x2C, 0x6F, 0xD8), 90)
+                : new LinearGradientBrush(Color.FromRgb(0x3A, 0x47, 0x80), Color.FromRgb(0x16, 0x1E, 0x40), 90),
+        };
+        var grid = new Grid();
+        card.Child = grid;
+        var icon = Emoji(emoji);
+
+        if (Vertical)
+        {
+            // Compact: the weather emoji over the temperature.
+            icon.Width = icon.Height = s * 0.5;
+            icon.VerticalAlignment = VerticalAlignment.Top;
+            icon.Margin = new Thickness(0, s * 0.08, 0, 0);
+            grid.Children.Add(icon);
+            grid.Children.Add(new TextBlock
+            {
+                Text = Weather.Degrees(r.Temperature), Foreground = Brushes.White, FontSize = s * 0.28, FontWeight = FontWeights.SemiBold,
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, s * 0.06),
+            });
+            return card;
+        }
+
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(s * 0.26, 0, s * 0.08, 0) };
+        words.Children.Add(Line(text, s * 0.25, FontWeights.SemiBold, 1));
+        words.Children.Add(Line(city, s * 0.23, FontWeights.Normal, 0.88));
+        grid.Children.Add(words);
+
+        var right = new Grid { Margin = new Thickness(0, 0, s * 0.14, 0) };
+        Grid.SetColumn(right, 1);
+        right.Children.Add(new TextBlock
+        {
+            Text = Weather.Degrees(r.Temperature), Foreground = Brushes.White, FontSize = s * 0.6, FontWeight = FontWeights.Light,
+            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, s * 0.2, s * 0.04),
+        });
+        // The emoji sits over the corner of the temperature, as on a Mac widget.
+        icon.Width = icon.Height = s * 0.5;
+        icon.HorizontalAlignment = HorizontalAlignment.Right;
+        icon.VerticalAlignment = VerticalAlignment.Bottom;
+        icon.Margin = new Thickness(0, 0, -s * 0.04, s * 0.02);
+        right.Children.Add(icon);
+        grid.Children.Add(right);
+        return card;
+    }
+
+    static TextBlock Line(string text, double size, FontWeight weight, double opacity) => new()
+    {
+        Text = text, FontSize = size, FontWeight = weight, Foreground = Brushes.White, Opacity = opacity,
+        TextTrimming = TextTrimming.CharacterEllipsis,
+    };
+
+    static Image Emoji(string emoji)
+    {
+        var item = new ResultItem { IconKey = "emoji:" + emoji };
+        var image = new Image { Stretch = Stretch.Uniform, IsHitTestVisible = false };
+        RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
+        image.SetBinding(Image.SourceProperty, new Binding(nameof(ResultItem.Icon)) { Source = item });
+        IconLoader.Load(item);
+        return image;
+    }
+
+    // ---------- now playing ----------
+
+    FrameworkElement MediaCard(MediaWatcher.Track track, Tile t)
+    {
+        var source = SourceEntry(track.Source);
+        string from = source?.Name ?? "";
+        t.Name = (track.Playing ? "" : "Paused: ") + track.Title + (track.Artist.Length > 0 ? " — " + track.Artist : "") +
+                 (from.Length > 0 ? " (" + from + ")" : "");
+
+        double s = _icon;
+        var card = new Border { CornerRadius = new CornerRadius(s * 0.24), ClipToBounds = true };
+        // The cover (or the video's thumbnail) fills the card, darkened so the words read on any picture.
+        card.Background = track.Art != null
+            ? new ImageBrush(track.Art) { Stretch = Stretch.UniformToFill }
+            : new LinearGradientBrush(track.Accent, Color.FromRgb(0x1A, 0x1A, 0x22), 45);
+        var grid = new Grid();
+        card.Child = grid;
+        grid.Children.Add(new Rectangle
+        {
+            Fill = new LinearGradientBrush(Color.FromArgb(0x80, 0, 0, 0), Color.FromArgb(0xC0, 0, 0, 0), 90), IsHitTestVisible = false,
+        });
+
+        if (Vertical)
+        {
+            // Compact: the cover with one play / pause button in the middle.
+            var button = ControlButton(track.Playing ? "" : "", s * 0.34, () => _media?.TogglePlayPause());
+            button.HorizontalAlignment = HorizontalAlignment.Center;
+            button.VerticalAlignment = VerticalAlignment.Center;
+            grid.Children.Add(button);
+            return card;
+        }
+
+        var rows = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(s * 0.2, 0, s * 0.2, 0) };
+        var title = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis, Foreground = Brushes.White, FontSize = s * 0.26,
+                                    Margin = new Thickness(0, 0, s * 0.42, s * 0.04) };
+        title.Inlines.Add(new System.Windows.Documents.Run(track.Title) { FontWeight = FontWeights.SemiBold });
+        if (track.Artist.Length > 0) title.Inlines.Add(new System.Windows.Documents.Run("  " + track.Artist) { Foreground = new SolidColorBrush(Color.FromArgb(0xB3, 0xFF, 0xFF, 0xFF)) });
+        rows.Children.Add(title);
+
+        var controls = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+        controls.Children.Add(ControlButton("", s * 0.27, () => _media?.Previous()));
+        controls.Children.Add(ControlButton(track.Playing ? "" : "", s * 0.3, () => _media?.TogglePlayPause()));
+        controls.Children.Add(ControlButton("", s * 0.27, () => _media?.Next()));
+        rows.Children.Add(controls);
+        grid.Children.Add(rows);
+
+        // The playing app's own icon in the corner (Spotify, Chrome, Edge…).
+        if (SourceIcon(track.Source, source) is { } badge)
+        {
+            badge.Width = badge.Height = s * 0.32;
+            badge.HorizontalAlignment = HorizontalAlignment.Right;
+            badge.VerticalAlignment = VerticalAlignment.Top;
+            badge.Margin = new Thickness(0, s * 0.1, s * 0.12, 0);
+            grid.Children.Add(badge);
+        }
+        return card;
+    }
+
+    /// <summary>A round glyph button on the media card. Its clicks never reach the dock (no drag, no app switch).</summary>
+    static Border ControlButton(string glyph, double size, Action action)
+    {
+        var button = new Border
+        {
+            Background = Brushes.Transparent, CornerRadius = new CornerRadius(size), Padding = new Thickness(size * 0.32), Cursor = Cursors.Hand,
+            Child = new TextBlock
+            {
+                Text = glyph, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = size, Foreground = Brushes.White,
+            },
+        };
+        var hover = new SolidColorBrush(Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
+        button.MouseEnter += (_, _) => button.Background = hover;
+        button.MouseLeave += (_, _) => button.Background = Brushes.Transparent;
+        button.MouseLeftButtonDown += (_, e) => e.Handled = true;
+        button.MouseLeftButtonUp += (_, e) =>
+        {
+            action();
+            e.Handled = true;
+        };
+        return button;
+    }
+
+    /// <summary>The dock's entry for the app that's playing, matched by its app ID or program name.</summary>
+    DockEntry? SourceEntry(string source)
+    {
+        if (source.Length == 0) return null;
+        return _model.Entries.FirstOrDefault(e => e.Running &&
+            ((e.Aumid != null && e.Aumid.Equals(source, StringComparison.OrdinalIgnoreCase)) ||
+             (e.Exe != null && System.IO.Path.GetFileName(e.Exe).Equals(source, StringComparison.OrdinalIgnoreCase))));
+    }
+
+    static Image? SourceIcon(string source, DockEntry? entry)
+    {
+        string? key = entry?.IconKey;
+        bool isFile = entry?.IconIsFile ?? false;
+        if (key == null && source.Length > 0 && AppIndex.Has(source))
+        {
+            key = @"shell:AppsFolder\" + source;
+            isFile = false;
+        }
+        if (key == null) return null;
+        var item = new ResultItem { IconKey = key, IconIsFile = isFile };
+        var image = new Image { Stretch = Stretch.Uniform, IsHitTestVisible = false };
+        RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
+        image.SetBinding(Image.SourceProperty, new Binding(nameof(ResultItem.Icon)) { Source = item });
+        IconLoader.Load(item);
+        return image;
+    }
+
+    // ---------- clicks and menus ----------
+
+    /// <summary>A click on the media card (not its buttons) brings the playing app forward.</summary>
+    void WidgetClick(Tile t)
+    {
+        if (t.Key == MediaKey && _track != null && SourceEntry(_track.Source) is { Recent.Count: > 0 } source)
+            OpenWindows.Activate(source.Recent[0]);
+    }
+
+    void WidgetMenu(ContextMenu menu, Tile t)
+    {
+        var app = (App)Application.Current;
+        if (t.Key == MediaKey && _track != null)
+        {
+            Item(menu, _track.Playing ? "Pause" : "Play", () => _media?.TogglePlayPause());
+            Item(menu, "Next", () => _media?.Next());
+            Item(menu, "Previous", () => _media?.Previous());
+            if (SourceEntry(_track.Source) is { Recent.Count: > 0 } source)
+            {
+                Line(menu);
+                Item(menu, "Show " + source.Name, () => OpenWindows.Activate(source.Recent[0]));
+            }
+        }
+        else if (t.Key == WeatherKey)
+        {
+            Item(menu, "Refresh the weather", () => _ = Weather.RefreshAsync());
+        }
+        Line(menu);
+        Item(menu, "Widget settings…", () => app.OpenSettings("Dock"));
+    }
+}

@@ -7,7 +7,7 @@ using Windows.Networking.Connectivity;
 namespace Glint;
 
 /// <summary>
-/// Today's weather and a 5-day forecast for Skyline, from Open-Meteo (free, no account or key).
+/// Today's weather and a 5-day forecast for Skyline and the dock's weather widget, from Open-Meteo (free, no account or key).
 /// The place is the city typed in Settings, or failing that the PC's own location (Windows location services).
 /// Only that place's rounded coordinates are sent. Updated every 30 minutes, and when the internet comes back.
 /// </summary>
@@ -44,7 +44,8 @@ internal static class Weather
     /// <summary>Fetches now (after the city changes in Settings, say). Never throws.</summary>
     public static async Task RefreshAsync()
     {
-        if (!Settings.Data.BarShowWeather || Interlocked.Exchange(ref _fetching, 1) == 1) return;
+        bool wanted = Settings.Data.BarShowWeather || (Settings.Data.DockEnabled && Settings.Data.DockWidgetWeather);
+        if (!wanted || Interlocked.Exchange(ref _fetching, 1) == 1) return;
         try
         {
             var place = await FindPlace();

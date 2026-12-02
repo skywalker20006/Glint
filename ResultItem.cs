@@ -21,6 +21,8 @@ public sealed class ResultItem : INotifyPropertyChanged
     /// <summary>The program behind an app or window result, when known. Lets an open window be matched to its app.</summary>
     public string? ProgramPath { get; init; }
     public bool IconIsFile { get; init; }
+    /// <summary>Icon size to load, in pixels. The dock asks for bigger icons than the search list.</summary>
+    public int IconSize { get; init; } = 64;
 
     public Action? Action { get; init; }
     /// <summary>Ctrl+Enter action, e.g. reveal in Explorer.</summary>

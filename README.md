@@ -89,6 +89,47 @@ Choose its material (Blur, Acrylic, Mica or Solid) and what it shows in **Settin
 
 ![Glint Settings](docs/screenshots/settings.png)
 
+## Dock (beta)
+
+A macOS-style dock for your apps, on the bottom, left or right of your main screen. It's **off by default**:
+turn it on in **Settings → Dock** or from the tray menu. The first time, it starts with the apps pinned to
+your Windows taskbar.
+
+- **Click** an app to open it, bring it forward, or minimise it if it's already in front. With several windows,
+  each click steps to the next one. **Shift-click** or **middle-click** opens a new window.
+- Running apps get **one dot per open window**, up to three (the name above the icon says how many past that). Ones you haven't kept in the dock sit after a divider, until they close.
+- **Right-click** an app for its windows, *New window*, *Keep in Dock* / *Remove from Dock* and *Close window*.
+  In Glint Search, an app's actions (**Tab**) also have *Keep in Dock*.
+- **Drag** a kept app to move it, or drag it well away from the dock to remove it. **Drop** a program or
+  shortcut on the dock to add it.
+- **Widgets** sit on the left, before a divider: the **weather** (from the same place as Skyline's), and
+  **now playing**, which follows whatever is playing (Spotify, a YouTube video in your browser, or any app in
+  Windows' media controls) with previous, play / pause and next. Click the card to jump to the app playing it.
+  On a side dock they shrink to small squares. Each can be turned off in **Settings → Dock**.
+- The **Start** button on the left opens the Windows Start menu (right-click it for Glint Search); the
+  **Recycle Bin** sits on the right.
+- In **Settings → Dock**: position, icon size, how much icons magnify (or not at all), how it gets on with windows, and
+  **Hide the Windows taskbar**.
+
+How it gets on with windows (**Settings → Dock → With windows**):
+
+| Choice | What happens |
+|---|---|
+| **Hide behind windows** (default) | Stays on top, and slides away while a window covers its spot, such as a maximised one. Touch that edge of the screen to bring it back over the window. |
+| **Always show** | Always on top; windows can go underneath it. |
+| **Make room** | Windows stop at the dock, like they do at the taskbar. |
+| **Always hide** | Tucked away until the mouse touches that edge of the screen. |
+
+**Hide the Windows taskbar** turns on the taskbar's own auto-hide and keeps it out of sight while the dock is
+on. The Windows key still opens Start, but the taskbar's tray icons (the ones by the clock) can only be reached
+with the dock off. Glint saves your taskbar's auto-hide setting first and puts it back when you turn this off,
+turn the dock off or quit Glint, and on the next start if Glint ever closed unexpectedly.
+
+The dock is built to stay light: it learns about windows opening and closing from Windows' own events
+instead of checking on a timer (and, in *Hide behind windows*, only follows the app in front), and draws
+nothing while it sits still. On the test PC it added about 5 MB
+of memory.
+
 ## Claude mascot (optional)
 
 If you use [Claude Code](https://claude.com/claude-code), Skyline can show a small mascot that spins while
@@ -122,7 +163,8 @@ Glint has no accounts, no telemetry and no analytics.
 ## Removing Glint
 
 Open **Settings → Remove Glint from this PC**. That turns off start-at-sign-in, removes the Claude mascot's
-hooks and deletes Glint's settings, then quits and shows you Glint.exe so you can delete it.
+hooks and deletes Glint's settings, then quits and shows you Glint.exe so you can delete it. If the dock was
+hiding the taskbar, the taskbar comes back as Glint quits.
 
 If you've already deleted Glint.exe:
 1. Delete the folder `%AppData%\Glint`.
@@ -150,8 +192,13 @@ This makes a single self-contained `publish\Glint.exe` (about 170 MB, so it runs
 Zip it and attach the zip to a GitHub release (about 66 MB):
 
 ```powershell
-Compress-Archive publish\Glint.exe publish\Glint-1.5.0-win-x64.zip
+Compress-Archive publish\Glint.exe publish\Glint-1.6.0-beta.1-win-x64.zip
 ```
+
+**Betas.** Set a pre-release label in `Glint.csproj`, like `<Version>1.6.0-beta.1</Version>`, tag the release
+`v1.6.0-beta.1`, and tick **Set as a pre-release** on GitHub. People on normal releases are never told about
+it: their update check asks GitHub for the latest release, which skips pre-releases. Someone running a beta
+is told about the next beta and about the final `v1.6.0`, which counts as newer than any of its betas.
 
 The exe is deliberately not compressed internally: compression makes it smaller but roughly triples Glint's
 memory use and slows the Claude hooks, so the zip does the shrinking instead.

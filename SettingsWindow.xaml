@@ -1,7 +1,7 @@
 <Window x:Class="Glint.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Glint Settings" Icon="Assets/Glint.ico" Width="1180" SizeToContent="Height" ResizeMode="NoResize"
+        Title="Glint Settings" Icon="Assets/Glint.ico" Width="940" Height="660" ResizeMode="CanMinimize"
         WindowStartupLocation="CenterScreen" Background="#FF1B1B1F" Foreground="White"
         FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13.5"
         PreviewKeyDown="OnPreviewKeyDown">
@@ -13,19 +13,24 @@
             <Setter Property="Background" Value="#0DFFFFFF"/>
             <Setter Property="BorderBrush" Value="#1AFFFFFF"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="14"/>
-            <Setter Property="Padding" Value="22,18,22,20"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="Padding" Value="20,16,20,18"/>
+            <Setter Property="Margin" Value="0,0,0,14"/>
         </Style>
 
-        <Style x:Key="CardTitle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="17"/>
+        <Style x:Key="PageTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="24"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
-        <Style x:Key="CardIntro" TargetType="TextBlock">
+        <Style x:Key="PageIntro" TargetType="TextBlock">
             <Setter Property="Foreground" Value="{StaticResource Muted}"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
-            <Setter Property="FontSize" Value="12.5"/>
-            <Setter Property="Margin" Value="0,3,0,14"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Margin" Value="0,4,0,18"/>
+        </Style>
+        <Style x:Key="CardTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="15.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
         <Style x:Key="Label" TargetType="TextBlock">
             <Setter Property="FontWeight" Value="SemiBold"/>
@@ -89,286 +94,529 @@
             <Setter Property="HorizontalAlignment" Value="Left"/>
         </Style>
 
+        <!-- Sidebar entries: an icon and a name; the open page is lit, with a small accent bar. -->
+        <Style x:Key="Nav" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="GroupName" Value="Nav"/>
+            <Setter Property="Margin" Value="0,0,0,3"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Grid>
+                            <Border x:Name="Bd" Background="Transparent" CornerRadius="7" Padding="12,9">
+                                <ContentPresenter VerticalAlignment="Center"/>
+                            </Border>
+                            <Border x:Name="Bar" Width="3" Height="16" CornerRadius="1.5" Background="#FF60A5FA"
+                                    HorizontalAlignment="Left" Visibility="Collapsed"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#10FFFFFF"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#1CFFFFFF"/>
+                                <Setter TargetName="Bar" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="NavIcon" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="Width" Value="26"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+
         <Style TargetType="CheckBox">
             <Setter Property="Foreground" Value="White"/>
             <Setter Property="Margin" Value="0,0,0,9"/>
         </Style>
+
+        <Style TargetType="ScrollViewer">
+            <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
+            <Setter Property="HorizontalScrollBarVisibility" Value="Disabled"/>
+        </Style>
     </Window.Resources>
 
-    <StackPanel Margin="24,22,24,22">
-        <Grid>
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="320"/>
-                <ColumnDefinition Width="18"/>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="18"/>
-                <ColumnDefinition Width="350"/>
-            </Grid.ColumnDefinitions>
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="210"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
 
-            <!-- ============ Search: general ============ -->
-            <Border Style="{StaticResource Card}">
+        <!-- ============ sidebar ============ -->
+        <Border Grid.RowSpan="2" Background="#0AFFFFFF" BorderBrush="#14FFFFFF" BorderThickness="0,0,1,0">
+            <DockPanel Margin="12,18,12,14">
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="10,0,0,18">
+                    <Image Source="Assets/Glint.ico" Width="22" Height="22" RenderOptions.BitmapScalingMode="HighQuality"/>
+                    <TextBlock Text="Glint" FontSize="17" FontWeight="SemiBold" Margin="10,0,0,1" VerticalAlignment="Center"/>
+                </StackPanel>
+                <TextBlock x:Name="NavVersion" DockPanel.Dock="Bottom" Foreground="{StaticResource Muted}" FontSize="12"
+                           Margin="12,0,0,0"/>
                 <StackPanel>
+                    <RadioButton x:Name="NavSearch" Style="{StaticResource Nav}" Tag="Search" Click="OnNavClick">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE721;" Style="{StaticResource NavIcon}"/>
+                            <TextBlock Text="Search"/>
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton x:Name="NavAppearance" Style="{StaticResource Nav}" Tag="Appearance" Click="OnNavClick">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE790;" Style="{StaticResource NavIcon}"/>
+                            <TextBlock Text="Appearance"/>
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton x:Name="NavSkyline" Style="{StaticResource Nav}" Tag="Skyline" Click="OnNavClick">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE7F4;" Style="{StaticResource NavIcon}"/>
+                            <TextBlock Text="Skyline"/>
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton x:Name="NavDock" Style="{StaticResource Nav}" Tag="Dock" Click="OnNavClick">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE71D;" Style="{StaticResource NavIcon}"/>
+                            <TextBlock Text="Dock"/>
+                            <Border Background="#33FFB020" CornerRadius="5" Padding="5,0,5,1" Margin="8,0,0,0"
+                                    VerticalAlignment="Center">
+                                <TextBlock Text="BETA" FontSize="9.5" FontWeight="Bold" Foreground="#FFFFC560"/>
+                            </Border>
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton x:Name="NavGeneral" Style="{StaticResource Nav}" Tag="General" Click="OnNavClick">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE713;" Style="{StaticResource NavIcon}"/>
+                            <TextBlock Text="General"/>
+                        </StackPanel>
+                    </RadioButton>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- ============ pages: one is shown at a time ============ -->
+        <Grid Grid.Column="1">
+
+            <!-- ============ Search ============ -->
+            <ScrollViewer x:Name="PageSearch">
+                <StackPanel Margin="30,24,30,10">
                     <Grid>
-                        <TextBlock Text="Glint Search" Style="{StaticResource CardTitle}"/>
+                        <TextBlock Text="Glint Search" Style="{StaticResource PageTitle}"/>
                         <CheckBox x:Name="SearchBox" Content="On" HorizontalAlignment="Right" VerticalAlignment="Center"
                                   Margin="0" Click="OnSearchClick"/>
                     </Grid>
-                    <TextBlock Text="The launcher for apps, files, maths, conversions and commands. Turn it off to keep just Skyline."
-                               Style="{StaticResource CardIntro}"/>
+                    <TextBlock Text="The launcher for apps, files, maths, conversions and commands. Turn it off to keep just Skyline and the dock."
+                               Style="{StaticResource PageIntro}"/>
 
                     <StackPanel x:Name="SearchOptions">
-                    <TextBlock Text="Shortcut" Style="{StaticResource Label}"/>
-                    <Button x:Name="HotkeyButton" Style="{StaticResource Field}" Click="OnHotkeyClick"
-                            HorizontalAlignment="Stretch" FontSize="15" FontWeight="SemiBold"/>
-                    <TextBlock Style="{StaticResource Hint}"
-                               Text="Click, then press the keys. Needs Ctrl, Alt, Shift or Win. Fn can't be used: keyboards never report it to Windows."/>
+                        <Border Style="{StaticResource Card}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="24"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="Shortcut" Style="{StaticResource Label}"/>
+                                    <Button x:Name="HotkeyButton" Style="{StaticResource Field}" Click="OnHotkeyClick"
+                                            HorizontalAlignment="Stretch" FontSize="15" FontWeight="SemiBold"/>
+                                    <TextBlock Style="{StaticResource Hint}"
+                                               Text="Click, then press the keys. Needs Ctrl, Alt, Shift or Win. Fn can't be used: keyboards never report it to Windows."/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Home currency" Style="{StaticResource Label}"/>
+                                    <TextBox x:Name="CurrencyBox" Width="80" MaxLength="3" CharacterCasing="Upper" HorizontalAlignment="Left"
+                                             Padding="10,7" FontSize="15" FontWeight="SemiBold" Background="#14FFFFFF" Foreground="White"
+                                             BorderBrush="#33FFFFFF" CaretBrush="White" LostFocus="OnCurrencyChanged"/>
+                                    <TextBlock Style="{StaticResource Hint}" Text="Used for “100 usd” when no target currency is typed."/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
 
-                    <TextBlock Text="Home currency" Style="{StaticResource Label}" Margin="0,20,0,6"/>
-                    <StackPanel Orientation="Horizontal">
-                        <TextBox x:Name="CurrencyBox" Width="80" MaxLength="3" CharacterCasing="Upper"
-                                 Padding="10,7" FontSize="15" FontWeight="SemiBold" Background="#14FFFFFF" Foreground="White"
-                                 BorderBrush="#33FFFFFF" CaretBrush="White" LostFocus="OnCurrencyChanged"
-                                 VerticalAlignment="Center"/>
-                        <TextBlock Text="used for “100 usd” with no target" Foreground="{StaticResource Muted}"
-                                   FontSize="12" Margin="12,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" Width="190"/>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="Excluded folders" Style="{StaticResource CardTitle}"/>
+                                <TextBlock Text="Files inside these folders, and their subfolders, won't appear in search."
+                                           Style="{StaticResource Hint}" Margin="0,3,0,10"/>
+                                <Border Background="#0AFFFFFF" BorderBrush="#24FFFFFF" BorderThickness="1" CornerRadius="9">
+                                    <StackPanel>
+                                        <TextBlock x:Name="NoExclusions" Text="None yet" Foreground="{StaticResource Muted}"
+                                                   FontSize="12.5" Margin="12,9"/>
+                                        <ScrollViewer MaxHeight="150">
+                                            <ItemsControl x:Name="ExcludedList">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Grid Margin="10,3,4,3" ToolTip="{Binding}">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="Auto"/>
+                                                                <ColumnDefinition Width="*"/>
+                                                                <ColumnDefinition Width="Auto"/>
+                                                            </Grid.ColumnDefinitions>
+                                                            <TextBlock Text="&#xE8B7;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                                                       FontSize="13" Foreground="{StaticResource Muted}"
+                                                                       VerticalAlignment="Center"/>
+                                                            <TextBlock Grid.Column="1" Text="{Binding}" FontSize="12.5" Margin="8,0"
+                                                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                                            <Button Grid.Column="2" Click="OnRemoveExclusion" Tag="{Binding}"
+                                                                    ToolTip="Stop excluding this folder" Cursor="Hand">
+                                                                <Button.Template>
+                                                                    <ControlTemplate TargetType="Button">
+                                                                        <Border x:Name="Bd" Width="26" Height="26" CornerRadius="6"
+                                                                                Background="Transparent">
+                                                                            <TextBlock Text="&#xE711;" FontSize="10.5" Foreground="White"
+                                                                                       FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                                                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                                        </Border>
+                                                                        <ControlTemplate.Triggers>
+                                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                                <Setter TargetName="Bd" Property="Background" Value="#24FFFFFF"/>
+                                                                            </Trigger>
+                                                                        </ControlTemplate.Triggers>
+                                                                    </ControlTemplate>
+                                                                </Button.Template>
+                                                            </Button>
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </ScrollViewer>
+                                    </StackPanel>
+                                </Border>
+                                <Button Content="Add folder…" Style="{StaticResource Field}" Click="OnAddExclusion"
+                                        HorizontalAlignment="Left" Margin="0,10,0,0"/>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
 
-                    <TextBlock Text="Excluded folders" Style="{StaticResource Label}" Margin="0,20,0,2"/>
-                    <TextBlock Text="Files inside these folders, and their subfolders, won't appear in search."
-                               Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8"/>
-                    <Border Background="#0AFFFFFF" BorderBrush="#24FFFFFF" BorderThickness="1" CornerRadius="9">
-                        <StackPanel>
-                            <TextBlock x:Name="NoExclusions" Text="None yet" Foreground="{StaticResource Muted}"
-                                       FontSize="12.5" Margin="12,9"/>
-                            <ScrollViewer MaxHeight="118" VerticalScrollBarVisibility="Auto">
-                                <ItemsControl x:Name="ExcludedList">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Grid Margin="10,3,4,3" ToolTip="{Binding}">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="Auto"/>
-                                                    <ColumnDefinition Width="*"/>
-                                                    <ColumnDefinition Width="Auto"/>
-                                                </Grid.ColumnDefinitions>
-                                                <TextBlock Text="&#xE8B7;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
-                                                           FontSize="13" Foreground="{StaticResource Muted}"
-                                                           VerticalAlignment="Center"/>
-                                                <TextBlock Grid.Column="1" Text="{Binding}" FontSize="12.5" Margin="8,0"
-                                                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                                                <Button Grid.Column="2" Click="OnRemoveExclusion" Tag="{Binding}"
-                                                        ToolTip="Stop excluding this folder" Cursor="Hand">
-                                                    <Button.Template>
-                                                        <ControlTemplate TargetType="Button">
-                                                            <Border x:Name="Bd" Width="26" Height="26" CornerRadius="6"
-                                                                    Background="Transparent">
-                                                                <TextBlock Text="&#xE711;" FontSize="10.5" Foreground="White"
-                                                                           FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
-                                                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                                            </Border>
-                                                            <ControlTemplate.Triggers>
-                                                                <Trigger Property="IsMouseOver" Value="True">
-                                                                    <Setter TargetName="Bd" Property="Background" Value="#24FFFFFF"/>
-                                                                </Trigger>
-                                                            </ControlTemplate.Triggers>
-                                                        </ControlTemplate>
-                                                    </Button.Template>
-                                                </Button>
-                                            </Grid>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </ScrollViewer>
+            <!-- ============ Appearance ============ -->
+            <ScrollViewer x:Name="PageAppearance" Visibility="Collapsed">
+                <StackPanel Margin="30,24,30,10">
+                    <TextBlock Text="Appearance" Style="{StaticResource PageTitle}"/>
+                    <TextBlock Text="The theme is shared by Glint Search, Skyline and the dock. The rest is for the search panel and applies the next time it opens; Preview shows it now."
+                               Style="{StaticResource PageIntro}"/>
+
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel x:Name="SearchAppearance">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="112"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="60"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="46"/>
+                                    <RowDefinition Height="46"/>
+                                    <RowDefinition Height="42"/>
+                                    <RowDefinition Height="36"/>
+                                    <RowDefinition Height="36"/>
+                                    <RowDefinition Height="36"/>
+                                    <RowDefinition Height="36"/>
+                                </Grid.RowDefinitions>
+
+                                <TextBlock Text="Theme" VerticalAlignment="Center"/>
+                                <Border Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SegmentHost}" VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton x:Name="ThemeSystem" Content="Match Windows" Style="{StaticResource Segment}"
+                                                     GroupName="Theme" Tag="System" Click="OnThemeClick"/>
+                                        <RadioButton x:Name="ThemeDark" Content="Dark" Style="{StaticResource Segment}"
+                                                     GroupName="Theme" Tag="Dark" Click="OnThemeClick"/>
+                                        <RadioButton x:Name="ThemeLight" Content="Light" Style="{StaticResource Segment}"
+                                                     GroupName="Theme" Tag="Light" Click="OnThemeClick"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <TextBlock Grid.Row="1" Text="Glass" VerticalAlignment="Center"/>
+                                <Border Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SegmentHost}"
+                                        VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton x:Name="GlassLive" Content="Live" Style="{StaticResource Segment}"
+                                                     GroupName="Glass" Tag="Live" Click="OnGlassClick"
+                                                     ToolTip="Blurs whatever is behind the panel in real time, including video."/>
+                                        <RadioButton x:Name="GlassSnapshot" Content="Snapshot" Style="{StaticResource Segment}"
+                                                     GroupName="Glass" Tag="Snapshot" Click="OnGlassClick"
+                                                     ToolTip="Frosts a still picture taken when the launcher opens. Blur strength is adjustable."/>
+                                    </StackPanel>
+                                </Border>
+
+                                <TextBlock Grid.Row="2" Text="Accent" VerticalAlignment="Center"/>
+                                <StackPanel x:Name="AccentPanel" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2"
+                                            Orientation="Horizontal" VerticalAlignment="Center"/>
+
+                                <TextBlock x:Name="BlurLabel" Grid.Row="3" Text="Blur" VerticalAlignment="Center"/>
+                                <Slider x:Name="BlurSlider" Grid.Row="3" Grid.Column="1" Minimum="1" Maximum="8" TickFrequency="1"
+                                        IsSnapToTickEnabled="True" VerticalAlignment="Center" ValueChanged="OnSliderChanged"/>
+                                <TextBlock x:Name="BlurValue" Grid.Row="3" Grid.Column="2" HorizontalAlignment="Right"
+                                           VerticalAlignment="Center" Foreground="{StaticResource Muted}"/>
+
+                                <TextBlock Grid.Row="4" Text="Glass tint" VerticalAlignment="Center"/>
+                                <Slider x:Name="TintSlider" Grid.Row="4" Grid.Column="1" Minimum="20" Maximum="90" TickFrequency="5"
+                                        IsSnapToTickEnabled="True" VerticalAlignment="Center" ValueChanged="OnSliderChanged"/>
+                                <TextBlock x:Name="TintValue" Grid.Row="4" Grid.Column="2" HorizontalAlignment="Right"
+                                           VerticalAlignment="Center" Foreground="{StaticResource Muted}"/>
+
+                                <TextBlock Grid.Row="5" Text="Width" VerticalAlignment="Center"/>
+                                <Slider x:Name="WidthSlider" Grid.Row="5" Grid.Column="1" Minimum="560" Maximum="900" TickFrequency="20"
+                                        IsSnapToTickEnabled="True" VerticalAlignment="Center" ValueChanged="OnSliderChanged"/>
+                                <TextBlock x:Name="WidthValue" Grid.Row="5" Grid.Column="2" HorizontalAlignment="Right"
+                                           VerticalAlignment="Center" Foreground="{StaticResource Muted}"/>
+
+                                <TextBlock Grid.Row="6" Text="From top" VerticalAlignment="Center"/>
+                                <Slider x:Name="TopSlider" Grid.Row="6" Grid.Column="1" Minimum="5" Maximum="40" TickFrequency="1"
+                                        IsSnapToTickEnabled="True" VerticalAlignment="Center" ValueChanged="OnSliderChanged"/>
+                                <TextBlock x:Name="TopValue" Grid.Row="6" Grid.Column="2" HorizontalAlignment="Right"
+                                           VerticalAlignment="Center" Foreground="{StaticResource Muted}"/>
+                            </Grid>
+
+                            <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                                <Button Content="Preview" Style="{StaticResource Field}" Click="OnPreviewClick" MinWidth="100"/>
+                                <Button Content="Reset appearance" Style="{StaticResource Field}" Click="OnResetClick"
+                                        MinWidth="140" Margin="10,0,0,0"/>
+                            </StackPanel>
                         </StackPanel>
                     </Border>
-                    <Button Content="Add folder…" Style="{StaticResource Field}" Click="OnAddExclusion"
-                            HorizontalAlignment="Left" Margin="0,8,0,0" Padding="0"/>
-                    </StackPanel>
-
-                    <CheckBox x:Name="StartupBox" Content="Start Glint when I sign in" Margin="0,20,0,0"
-                              Click="OnStartupClick"/>
                 </StackPanel>
-            </Border>
-
-            <!-- ============ Search: appearance ============ -->
-            <Border Grid.Column="2" Style="{StaticResource Card}">
-                <StackPanel x:Name="SearchAppearance">
-                    <TextBlock Text="Search appearance" Style="{StaticResource CardTitle}"/>
-                    <TextBlock Text="Applies the next time the launcher opens. Preview shows it now."
-                               Style="{StaticResource CardIntro}"/>
-
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="112"/>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="56"/>
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="44"/>
-                            <RowDefinition Height="44"/>
-                            <RowDefinition Height="40"/>
-                            <RowDefinition Height="34"/>
-                            <RowDefinition Height="34"/>
-                            <RowDefinition Height="34"/>
-                            <RowDefinition Height="34"/>
-                        </Grid.RowDefinitions>
-
-                        <TextBlock Text="Theme" VerticalAlignment="Center"/>
-                        <Border Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SegmentHost}" VerticalAlignment="Center">
-                            <StackPanel Orientation="Horizontal">
-                                <RadioButton x:Name="ThemeSystem" Content="Match Windows" Style="{StaticResource Segment}"
-                                             GroupName="Theme" Tag="System" Click="OnThemeClick"/>
-                                <RadioButton x:Name="ThemeDark" Content="Dark" Style="{StaticResource Segment}"
-                                             GroupName="Theme" Tag="Dark" Click="OnThemeClick"/>
-                                <RadioButton x:Name="ThemeLight" Content="Light" Style="{StaticResource Segment}"
-                                             GroupName="Theme" Tag="Light" Click="OnThemeClick"/>
-                            </StackPanel>
-                        </Border>
-
-                        <TextBlock Grid.Row="1" Text="Glass" VerticalAlignment="Center"/>
-                        <Border Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SegmentHost}"
-                                VerticalAlignment="Center">
-                            <StackPanel Orientation="Horizontal">
-                                <RadioButton x:Name="GlassLive" Content="Live" Style="{StaticResource Segment}"
-                                             GroupName="Glass" Tag="Live" Click="OnGlassClick"
-                                             ToolTip="Blurs whatever is behind the panel in real time, including video."/>
-                                <RadioButton x:Name="GlassSnapshot" Content="Snapshot" Style="{StaticResource Segment}"
-                                             GroupName="Glass" Tag="Snapshot" Click="OnGlassClick"
-                                             ToolTip="Frosts a still picture taken when the launcher opens. Blur strength is adjustable."/>
-                            </StackPanel>
-                        </Border>
-
-                        <TextBlock Grid.Row="2" Text="Accent" VerticalAlignment="Center"/>
-                        <StackPanel x:Name="AccentPanel" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2"
-                                    Orientation="Horizontal" VerticalAlignment="Center"/>
-
-                        <TextBlock x:Name="BlurLabel" Grid.Row="3" Text="Blur" VerticalAlignment="Center"/>
-                        <Slider x:Name="BlurSlider" Grid.Row="3" Grid.Column="1" Minimum="1" Maximum="8" TickFrequency="1"
-                                IsSnapToTickEnabled="True" VerticalAlignment="Center" ValueChanged="OnSliderChanged"/>
-                        <TextBlock x:Name="BlurValue" Grid.Row="3" Grid.Column="2" HorizontalAlignment="Right"
-                                   VerticalAlignment="Center" Foreground="{StaticResource Muted}"/>
-
-                        <TextBlock Grid.Row="4" Text="Glass tint" VerticalAlignment="Center"/>
-                        <Slider x:Name="TintSlider" Grid.Row="4" Grid.Column="1" Minimum="20" Maximum="90" TickFrequency="5"
-                                IsSnapToTickEnabled="True" VerticalAlignment="Center" ValueChanged="OnSliderChanged"/>
-                        <TextBlock x:Name="TintValue" Grid.Row="4" Grid.Column="2" HorizontalAlignment="Right"
-                                   VerticalAlignment="Center" Foreground="{StaticResource Muted}"/>
-
-                        <TextBlock Grid.Row="5" Text="Width" VerticalAlignment="Center"/>
-                        <Slider x:Name="WidthSlider" Grid.Row="5" Grid.Column="1" Minimum="560" Maximum="900" TickFrequency="20"
-                                IsSnapToTickEnabled="True" VerticalAlignment="Center" ValueChanged="OnSliderChanged"/>
-                        <TextBlock x:Name="WidthValue" Grid.Row="5" Grid.Column="2" HorizontalAlignment="Right"
-                                   VerticalAlignment="Center" Foreground="{StaticResource Muted}"/>
-
-                        <TextBlock Grid.Row="6" Text="From top" VerticalAlignment="Center"/>
-                        <Slider x:Name="TopSlider" Grid.Row="6" Grid.Column="1" Minimum="5" Maximum="40" TickFrequency="1"
-                                IsSnapToTickEnabled="True" VerticalAlignment="Center" ValueChanged="OnSliderChanged"/>
-                        <TextBlock x:Name="TopValue" Grid.Row="6" Grid.Column="2" HorizontalAlignment="Right"
-                                   VerticalAlignment="Center" Foreground="{StaticResource Muted}"/>
-                    </Grid>
-
-                    <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
-                        <Button Content="Preview" Style="{StaticResource Field}" Click="OnPreviewClick" MinWidth="100"/>
-                        <Button Content="Reset appearance" Style="{StaticResource Field}" Click="OnResetClick"
-                                MinWidth="140" Margin="10,0,0,0"/>
-                    </StackPanel>
-                </StackPanel>
-            </Border>
+            </ScrollViewer>
 
             <!-- ============ Skyline ============ -->
-            <Border Grid.Column="4" Style="{StaticResource Card}">
-                <StackPanel>
+            <ScrollViewer x:Name="PageSkyline" Visibility="Collapsed">
+                <StackPanel Margin="30,24,30,10">
                     <Grid>
-                        <TextBlock Text="Skyline" Style="{StaticResource CardTitle}"/>
+                        <TextBlock Text="Skyline" Style="{StaticResource PageTitle}"/>
                         <CheckBox x:Name="TopBarBox" Content="On" HorizontalAlignment="Right" VerticalAlignment="Center"
                                   Margin="0" Click="OnTopBarClick"/>
                     </Grid>
                     <TextBlock Text="A menu bar along the top of your screen with the time, status and quick access to Glint. Windows make room for it like they do for the taskbar."
-                               Style="{StaticResource CardIntro}"/>
+                               Style="{StaticResource PageIntro}"/>
 
                     <StackPanel x:Name="SkylineOptions">
-                        <TextBlock Text="Material" Style="{StaticResource Label}"/>
-                        <Border Style="{StaticResource SegmentHost}">
-                            <StackPanel Orientation="Horizontal">
-                                <RadioButton x:Name="MatBlur" Content="Blur" Style="{StaticResource Segment}"
-                                             GroupName="Material" Tag="Blur" Click="OnMaterialClick"/>
-                                <RadioButton x:Name="MatAcrylic" Content="Acrylic" Style="{StaticResource Segment}"
-                                             GroupName="Material" Tag="Acrylic" Click="OnMaterialClick"/>
-                                <RadioButton x:Name="MatMica" Content="Mica" Style="{StaticResource Segment}"
-                                             GroupName="Material" Tag="Mica" Click="OnMaterialClick"/>
-                                <RadioButton x:Name="MatSolid" Content="Solid" Style="{StaticResource Segment}"
-                                             GroupName="Material" Tag="Solid" Click="OnMaterialClick"/>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="Material" Style="{StaticResource Label}"/>
+                                <Border Style="{StaticResource SegmentHost}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton x:Name="MatBlur" Content="Blur" Style="{StaticResource Segment}"
+                                                     GroupName="Material" Tag="Blur" Click="OnMaterialClick"/>
+                                        <RadioButton x:Name="MatAcrylic" Content="Acrylic" Style="{StaticResource Segment}"
+                                                     GroupName="Material" Tag="Acrylic" Click="OnMaterialClick"/>
+                                        <RadioButton x:Name="MatMica" Content="Mica" Style="{StaticResource Segment}"
+                                                     GroupName="Material" Tag="Mica" Click="OnMaterialClick"/>
+                                        <RadioButton x:Name="MatSolid" Content="Solid" Style="{StaticResource Segment}"
+                                                     GroupName="Material" Tag="Solid" Click="OnMaterialClick"/>
+                                    </StackPanel>
+                                </Border>
+                                <TextBlock x:Name="MaterialHint" Style="{StaticResource Hint}"/>
                             </StackPanel>
                         </Border>
-                        <TextBlock x:Name="MaterialHint" Style="{StaticResource Hint}" Height="34"/>
 
-                        <TextBlock Text="Show" Style="{StaticResource Label}" Margin="0,16,0,10"/>
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition/>
-                                <ColumnDefinition/>
-                            </Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource Card}">
                             <StackPanel>
-                                <CheckBox x:Name="ShowMedia" Content="Now playing (Spotify)" Click="OnItemClick"/>
-                                <CheckBox x:Name="ShowSpeed" Content="Network speed" Click="OnItemClick"/>
-                                <CheckBox x:Name="ShowVolume" Content="Volume" Click="OnItemClick"/>
-                                <CheckBox x:Name="ShowMic" Content="Microphone" Click="OnItemClick"
-                                          ToolTip="Shows while an app is using your microphone, with a click to mute it."/>
-                                <CheckBox x:Name="ShowWifi" Content="Wi-Fi" Click="OnItemClick"/>
+                                <TextBlock Text="Show" Style="{StaticResource Label}" Margin="0,0,0,10"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition/>
+                                        <ColumnDefinition/>
+                                        <ColumnDefinition/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <CheckBox x:Name="ShowMedia" Content="Now playing (Spotify)" Click="OnItemClick"/>
+                                        <CheckBox x:Name="ShowSpeed" Content="Network speed" Click="OnItemClick"/>
+                                        <CheckBox x:Name="ShowVolume" Content="Volume" Click="OnItemClick"/>
+                                        <CheckBox x:Name="ShowMic" Content="Microphone" Click="OnItemClick" Margin="0"
+                                                  ToolTip="Shows while an app is using your microphone, with a click to mute it."/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1">
+                                        <CheckBox x:Name="ShowWifi" Content="Wi-Fi" Click="OnItemClick"/>
+                                        <CheckBox x:Name="ShowBluetooth" Content="Bluetooth" Click="OnItemClick"/>
+                                        <CheckBox x:Name="ShowBattery" Content="Battery" Click="OnItemClick"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <CheckBox x:Name="ShowNotifications" Content="Notifications" Click="OnItemClick"/>
+                                        <CheckBox x:Name="ShowWeather" Content="Weather" Click="OnItemClick"
+                                                  ToolTip="The temperature next to the clock, from Open-Meteo. Click it for the forecast."/>
+                                        <CheckBox x:Name="ShowClaude" Content="Claude mascot" Click="OnClaudeMascotClick"
+                                                  ToolTip="Spins while Claude is working and pulses orange when Claude is ready for you."/>
+                                    </StackPanel>
+                                </Grid>
                             </StackPanel>
-                            <StackPanel Grid.Column="1">
-                                <CheckBox x:Name="ShowBluetooth" Content="Bluetooth" Click="OnItemClick"/>
-                                <CheckBox x:Name="ShowBattery" Content="Battery" Click="OnItemClick"/>
-                                <CheckBox x:Name="ShowNotifications" Content="Notifications" Click="OnItemClick"/>
-                                <CheckBox x:Name="ShowWeather" Content="Weather" Click="OnItemClick"
-                                          ToolTip="The temperature next to the clock, from Open-Meteo. Click it for the forecast."/>
-                                <CheckBox x:Name="ShowClaude" Content="Claude mascot" Click="OnClaudeMascotClick"
-                                          ToolTip="Spins while Claude is working and pulses orange when Claude is ready for you."/>
-                            </StackPanel>
-                        </Grid>
-                        <TextBlock Text="Weather for" Style="{StaticResource Label}" Margin="0,14,0,6"/>
-                        <TextBox x:Name="WeatherCityBox" Padding="10,6" FontSize="13.5" Background="#14FFFFFF" Foreground="White"
-                                 BorderBrush="#33FFFFFF" CaretBrush="White" LostFocus="OnWeatherCityChanged"
-                                 ToolTip="A city, like “Colombo” or “London”. Leave it empty to use this PC's location."/>
-                        <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
-                                   Text="Type a city, or leave it empty to use this PC's location. Only that place is sent, to Open-Meteo."/>
-                        <CheckBox x:Name="AllMonitorsBox" Content="Show on every monitor" Margin="0,12,0,0"
-                                  Click="OnAllMonitorsClick"
-                                  ToolTip="Off puts Skyline on your main monitor only."/>
-                        <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
-                                   Text="Skyline uses the same light / dark theme as Glint Search."/>
+                        </Border>
+
+                        <Border Style="{StaticResource Card}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="24"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="Weather for" Style="{StaticResource Label}"/>
+                                    <TextBox x:Name="WeatherCityBox" Padding="10,6" FontSize="13.5" Background="#14FFFFFF" Foreground="White"
+                                             BorderBrush="#33FFFFFF" CaretBrush="White" LostFocus="OnWeatherCityChanged"
+                                             ToolTip="A city, like “Colombo” or “London”. Leave it empty to use this PC's location."/>
+                                    <TextBlock Style="{StaticResource Hint}"
+                                               Text="Type a city, or leave it empty to use this PC's location. Only that place is sent, to Open-Meteo."/>
+                                </StackPanel>
+                                <CheckBox x:Name="AllMonitorsBox" Grid.Column="2" Content="Show on every monitor" Margin="0,24,0,0"
+                                          VerticalAlignment="Top" Click="OnAllMonitorsClick"
+                                          ToolTip="Off puts Skyline on your main monitor only."/>
+                            </Grid>
+                        </Border>
                     </StackPanel>
                 </StackPanel>
-            </Border>
+            </ScrollViewer>
+
+            <!-- ============ Dock ============ -->
+            <ScrollViewer x:Name="PageDock" Visibility="Collapsed">
+                <StackPanel Margin="30,24,30,10">
+                    <Grid>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Dock" Style="{StaticResource PageTitle}"/>
+                            <Border Background="#33FFB020" CornerRadius="6" Padding="7,1,7,2" Margin="12,4,0,0"
+                                    VerticalAlignment="Center">
+                                <TextBlock Text="BETA" FontSize="10.5" FontWeight="Bold" Foreground="#FFFFC560"/>
+                            </Border>
+                        </StackPanel>
+                        <CheckBox x:Name="DockBox" Content="On" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                  Margin="0" Click="OnDockClick"/>
+                    </Grid>
+                    <TextBlock Style="{StaticResource PageIntro}"
+                               Text="Your apps in a dock, like on a Mac. Right-click an app to keep it, drag to reorder, or drag it off to remove it. Drop a program or shortcut on the dock to add it."/>
+
+                    <StackPanel x:Name="DockOptions">
+                        <Border Style="{StaticResource Card}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="90"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="56"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="46"/>
+                                    <RowDefinition Height="40"/>
+                                    <RowDefinition Height="40"/>
+                                </Grid.RowDefinitions>
+                                <TextBlock Text="Position" VerticalAlignment="Center"/>
+                                <Border Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource SegmentHost}" VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton x:Name="DockBottom" Content="Bottom" Style="{StaticResource Segment}"
+                                                     GroupName="DockPosition" Tag="Bottom" Click="OnDockPositionClick"/>
+                                        <RadioButton x:Name="DockLeft" Content="Left" Style="{StaticResource Segment}"
+                                                     GroupName="DockPosition" Tag="Left" Click="OnDockPositionClick"/>
+                                        <RadioButton x:Name="DockRight" Content="Right" Style="{StaticResource Segment}"
+                                                     GroupName="DockPosition" Tag="Right" Click="OnDockPositionClick"/>
+                                    </StackPanel>
+                                </Border>
+                                <TextBlock Grid.Row="1" Text="Size" VerticalAlignment="Center"/>
+                                <Slider x:Name="DockSizeSlider" Grid.Row="1" Grid.Column="1" Minimum="32" Maximum="64" TickFrequency="2"
+                                        IsSnapToTickEnabled="True" VerticalAlignment="Center" ValueChanged="OnDockSizeChanged"/>
+                                <TextBlock x:Name="DockSizeValue" Grid.Row="1" Grid.Column="2" HorizontalAlignment="Right"
+                                           VerticalAlignment="Center" Foreground="{StaticResource Muted}"/>
+                                <TextBlock Grid.Row="2" Text="Magnify" VerticalAlignment="Center"/>
+                                <Slider x:Name="DockMagnifySlider" Grid.Row="2" Grid.Column="1" Minimum="0" Maximum="100" TickFrequency="10"
+                                        IsSnapToTickEnabled="True" VerticalAlignment="Center" ValueChanged="OnDockSizeChanged"
+                                        ToolTip="How much the icon under the mouse grows. All the way left turns it off."/>
+                                <TextBlock x:Name="DockMagnifyValue" Grid.Row="2" Grid.Column="2" HorizontalAlignment="Right"
+                                           VerticalAlignment="Center" Foreground="{StaticResource Muted}"/>
+                            </Grid>
+                        </Border>
+
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="With windows" Style="{StaticResource Label}"/>
+                                <Border Style="{StaticResource SegmentHost}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton x:Name="DockModeSmart" Content="Hide behind windows" Style="{StaticResource Segment}"
+                                                     GroupName="DockMode" Tag="Smart" Click="OnDockModeClick"/>
+                                        <RadioButton x:Name="DockModeShow" Content="Always show" Style="{StaticResource Segment}"
+                                                     GroupName="DockMode" Tag="Show" Click="OnDockModeClick"/>
+                                        <RadioButton x:Name="DockModeReserve" Content="Make room" Style="{StaticResource Segment}"
+                                                     GroupName="DockMode" Tag="Reserve" Click="OnDockModeClick"/>
+                                        <RadioButton x:Name="DockModeHide" Content="Always hide" Style="{StaticResource Segment}"
+                                                     GroupName="DockMode" Tag="Hide" Click="OnDockModeClick"/>
+                                    </StackPanel>
+                                </Border>
+                                <TextBlock x:Name="DockModeHint" Style="{StaticResource Hint}"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="Widgets" Style="{StaticResource Label}"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <CheckBox x:Name="DockWeatherBox" Content="Weather" Click="OnDockWidgetClick" Margin="0,0,28,0"/>
+                                    <CheckBox x:Name="DockMediaBox" Content="Now playing" Click="OnDockWidgetClick" Margin="0"/>
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
+                                           Text="On the left of the dock, before a divider. Now playing follows whatever is playing: Spotify, a YouTube video in your browser, or any app that shows in Windows' media controls. The weather place is set in Skyline."/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <CheckBox x:Name="DockTaskbarBox" Content="Hide the Windows taskbar" Click="OnDockOptionClick" Margin="0"/>
+                                <TextBlock Style="{StaticResource Hint}" Margin="26,4,0,0"
+                                           Text="Turns on the taskbar's auto-hide and keeps it out of sight while the dock is on. The Windows key still opens Start; the taskbar's tray icons come back with the dock off. Your taskbar setting is put back when you turn this off."/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- ============ General ============ -->
+            <ScrollViewer x:Name="PageGeneral" Visibility="Collapsed">
+                <StackPanel Margin="30,24,30,10">
+                    <TextBlock Text="General" Style="{StaticResource PageTitle}"/>
+                    <TextBlock Text="Starting with Windows, updates, and removing Glint." Style="{StaticResource PageIntro}"/>
+
+                    <Border Style="{StaticResource Card}">
+                        <CheckBox x:Name="StartupBox" Content="Start Glint when I sign in" Margin="0" Click="OnStartupClick"/>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock x:Name="VersionText" Style="{StaticResource CardTitle}" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="UpToDateTick" Text="&#xE73E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                           FontSize="13" Foreground="#FF8CDCA0" VerticalAlignment="Center" Margin="12,1,0,0"
+                                           Visibility="Collapsed"/>
+                                <TextBlock x:Name="UpdateText" Foreground="{StaticResource Muted}" FontSize="12.5"
+                                           VerticalAlignment="Center" Margin="10,0,12,0"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                <Button x:Name="ViewReleaseButton" Content="View release" Style="{StaticResource Field}"
+                                        Click="OnViewReleaseClick" Visibility="Collapsed" Margin="0,0,8,0"
+                                        ToolTip="Opens the new release's page on GitHub"/>
+                                <Button x:Name="CheckNowButton" Content="Check now" Style="{StaticResource Field}" Click="OnCheckNowClick"/>
+                                <CheckBox x:Name="AutoUpdateBox" Content="Check automatically" Margin="14,0,0,0" VerticalAlignment="Center"
+                                          Click="OnAutoUpdateClick"
+                                          ToolTip="Once a day, Glint asks GitHub whether there's a newer release. Nothing is downloaded or installed."/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource Hint}" Margin="0,0,16,0" VerticalAlignment="Center"
+                                       Text="Turns off start-at-sign-in, removes Glint's Claude Code hooks, gives the taskbar back and deletes Glint's settings, then quits."/>
+                            <Button Grid.Column="1" Content="Remove Glint from this PC…" Style="{StaticResource Field}" Foreground="#FFFF9A8F"
+                                    Click="OnRemoveGlintClick"/>
+                        </Grid>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
         </Grid>
 
-        <Grid Margin="4,14,0,0">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
-
-            <!-- version and updates -->
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <TextBlock x:Name="VersionText" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                <TextBlock x:Name="UpToDateTick" Text="&#xE73E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
-                           FontSize="13" Foreground="#FF8CDCA0" VerticalAlignment="Center" Margin="12,1,0,0"
-                           Visibility="Collapsed"/>
-                <TextBlock x:Name="UpdateText" Foreground="{StaticResource Muted}" FontSize="12.5"
-                           VerticalAlignment="Center" Margin="10,0,12,0"/>
-                <Button x:Name="ViewReleaseButton" Content="View release" Style="{StaticResource Field}"
-                        Click="OnViewReleaseClick" Visibility="Collapsed" Margin="0,0,8,0"
-                        ToolTip="Opens the new release's page on GitHub"/>
-                <Button x:Name="CheckNowButton" Content="Check now" Style="{StaticResource Field}" Click="OnCheckNowClick"/>
-                <CheckBox x:Name="AutoUpdateBox" Content="Check automatically" Margin="14,0,0,0" VerticalAlignment="Center"
-                          Click="OnAutoUpdateClick"
-                          ToolTip="Once a day, Glint asks GitHub whether there's a newer release. Nothing is downloaded or installed."/>
-            </StackPanel>
-
-            <TextBlock x:Name="Status" Grid.Column="1" TextWrapping="Wrap" VerticalAlignment="Center" Margin="16,0,16,0" Visibility="Collapsed"/>
-            <Button Grid.Column="2" Content="Remove Glint from this PC…" Style="{StaticResource Field}" Foreground="#FFFF9A8F"
-                    Click="OnRemoveGlintClick"
-                    ToolTip="Turns off start-at-sign-in, removes Glint's Claude Code hooks and deletes Glint's settings, then quits."/>
-        </Grid>
-    </StackPanel>
+        <!-- what just changed, or what went wrong -->
+        <TextBlock x:Name="Status" Grid.Row="1" Grid.Column="1" TextWrapping="Wrap" Margin="30,4,30,16" Visibility="Collapsed"/>
+    </Grid>
 </Window>

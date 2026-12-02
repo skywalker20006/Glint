@@ -20,12 +20,24 @@ public partial class SettingsWindow : Window
         LoadExclusions();
         LoadAppearance();
         LoadSearchEnabled();
+        LoadDock();
+        NavVersion.Text = "Version " + Updater.Display;
+        ShowPage("Search");
+        _dockSizeTimer.Tick += (_, _) =>
+        {
+            _dockSizeTimer.Stop();
+            Settings.Save();
+            ((App)Application.Current).RestartDock();
+        };
         AutoUpdateBox.IsChecked = Settings.Data.AutoCheckUpdates;
         ShowUpdateState();
         Action onUpdate = () => Dispatcher.BeginInvoke(ShowUpdateState);
         Updater.Changed += onUpdate;
+        // The dock lists Settings like any other open window.
+        IsVisibleChanged += (_, _) => DockModel.NotifyOwnWindowsChanged();
         Closed += (_, _) =>
         {
+            DockModel.NotifyOwnWindowsChanged();
             Updater.Changed -= onUpdate;
             if (_recording) _main.RegisterHotkey();
             Settings.Save();
@@ -345,17 +357,146 @@ public partial class SettingsWindow : Window
     [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
     static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
 
+    // ---------- pages ----------
+
+    /// <summary>Shows one page of Settings: Search, Appearance, Skyline, Dock or General.</summary>
+    public void ShowPage(string page)
+    {
+        var pages = new (string Name, FrameworkElement Page, System.Windows.Controls.RadioButton Nav)[]
+        {
+            ("Search", PageSearch, NavSearch), ("Appearance", PageAppearance, NavAppearance), ("Skyline", PageSkyline, NavSkyline),
+            ("Dock", PageDock, NavDock), ("General", PageGeneral, NavGeneral),
+        };
+        if (!pages.Any(p => p.Name == page)) page = "Search";
+        foreach (var (name, element, nav) in pages)
+        {
+            element.Visibility = name == page ? Visibility.Visible : Visibility.Collapsed;
+            nav.IsChecked = name == page;
+        }
+    }
+
+    void OnNavClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string page }) ShowPage(page);
+    }
+
+    // ---------- Dock ----------
+
+    static readonly Dictionary<string, string> DockModeHints = new()
+    {
+        ["Smart"] = "The dock stays on top, and slides away while a window covers its spot, such as a maximised one. Touch that edge of the screen to bring it back over the window.",
+        ["Show"] = "The dock always stays on top of your windows. Windows can go underneath it.",
+        ["Reserve"] = "Windows stop at the dock, like they do at the taskbar, so it's never in the way.",
+        ["Hide"] = "The dock stays tucked away until the mouse touches that edge of the screen. Windows get the whole screen.",
+    };
+
+    // The dock is rebuilt once the size slider has stopped moving, not on every step.
+    readonly System.Windows.Threading.DispatcherTimer _dockSizeTimer = new() { Interval = TimeSpan.FromMilliseconds(350) };
+
+    public void LoadDock()
+    {
+        var s = Settings.Data;
+        _loading = true;
+        DockBox.IsChecked = s.DockEnabled;
+        DockBottom.IsChecked = s.DockPosition is not ("Left" or "Right");
+        DockLeft.IsChecked = s.DockPosition == "Left";
+        DockRight.IsChecked = s.DockPosition == "Right";
+        DockSizeSlider.Value = Math.Clamp(s.DockSize, 32, 64);
+        DockSizeValue.Text = (int)DockSizeSlider.Value + " px";
+        DockMagnifySlider.Value = Math.Clamp(s.DockMagnification, 0, 100);
+        DockMagnifyValue.Text = MagnifyText((int)DockMagnifySlider.Value);
+        string mode = DockModeHints.ContainsKey(s.DockMode) ? s.DockMode : "Smart";
+        DockModeSmart.IsChecked = mode == "Smart";
+        DockModeShow.IsChecked = mode == "Show";
+        DockModeReserve.IsChecked = mode == "Reserve";
+        DockModeHide.IsChecked = mode == "Hide";
+        DockModeHint.Text = DockModeHints[mode];
+        DockTaskbarBox.IsChecked = s.DockHideTaskbar;
+        DockWeatherBox.IsChecked = s.DockWidgetWeather;
+        DockMediaBox.IsChecked = s.DockWidgetMedia;
+        _loading = false;
+        DockOptions.IsEnabled = s.DockEnabled;
+        DockOptions.Opacity = s.DockEnabled ? 1 : 0.45;
+    }
+
+    void OnDockClick(object sender, RoutedEventArgs e)
+    {
+        Settings.Data.DockEnabled = DockBox.IsChecked == true;
+        Settings.Save();
+        ((App)Application.Current).SetDock(Settings.Data.DockEnabled);
+        LoadDock();
+        if (Settings.Data.DockEnabled)
+            ShowStatus("The dock is on. It started with the apps pinned to your taskbar; right-click a running app to keep it.");
+    }
+
+    void OnDockPositionClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: string position } || position == Settings.Data.DockPosition) return;
+        Settings.Data.DockPosition = position;
+        Settings.Save();
+        ((App)Application.Current).RestartDock();
+    }
+
+    void OnDockSizeChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_loading || DockSizeValue == null) return; // fires while the window is still loading
+        Settings.Data.DockSize = (int)DockSizeSlider.Value;
+        DockSizeValue.Text = (int)DockSizeSlider.Value + " px";
+        if (DockMagnifySlider != null && DockMagnifyValue != null)
+        {
+            Settings.Data.DockMagnification = (int)DockMagnifySlider.Value;
+            DockMagnifyValue.Text = MagnifyText((int)DockMagnifySlider.Value);
+        }
+        _dockSizeTimer.Stop();
+        _dockSizeTimer.Start();
+    }
+
+    static string MagnifyText(int percent) => percent == 0 ? "Off" : "+" + percent + "%";
+
+    void OnDockModeClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: string mode } || mode == Settings.Data.DockMode) return;
+        Settings.Data.DockMode = mode;
+        Settings.Save();
+        DockModeHint.Text = DockModeHints.GetValueOrDefault(mode, "");
+        ((App)Application.Current).RestartDock();
+    }
+
+    void OnDockWidgetClick(object sender, RoutedEventArgs e)
+    {
+        var s = Settings.Data;
+        bool weatherWasOn = s.DockWidgetWeather;
+        s.DockWidgetWeather = DockWeatherBox.IsChecked == true;
+        s.DockWidgetMedia = DockMediaBox.IsChecked == true;
+        Settings.Save();
+        ((App)Application.Current).RestartDock();
+        if (s.DockWidgetWeather && !weatherWasOn) _ = Weather.RefreshAsync();
+    }
+
+    void OnDockOptionClick(object sender, RoutedEventArgs e)
+    {
+        var s = Settings.Data;
+        bool hidTaskbar = s.DockHideTaskbar;
+        s.DockHideTaskbar = DockTaskbarBox.IsChecked == true;
+        Settings.Save();
+        ((App)Application.Current).RestartDock();
+        if (s.DockHideTaskbar && !hidTaskbar)
+            ShowStatus("The taskbar is hidden while the dock is on. The Windows key still opens Start; turn the dock off to get the taskbar back.");
+        else if (!s.DockHideTaskbar && hidTaskbar)
+            ShowStatus("The taskbar is back, with its own auto-hide setting as it was.");
+    }
+
     // ---------- version and updates ----------
 
     void ShowUpdateState()
     {
-        VersionText.Text = "Glint " + Updater.Short(Updater.Current);
+        VersionText.Text = "Glint " + Updater.Display;
         var available = Updater.Available;
         ViewReleaseButton.Visibility = available != null ? Visibility.Visible : Visibility.Collapsed;
         CheckNowButton.IsEnabled = !Updater.Checking;
 
         if (Updater.Checking) UpdateText.Text = "Checking for updates…";
-        else if (available != null) UpdateText.Text = $"Version {Updater.Short(available)} is available";
+        else if (available != null) UpdateText.Text = $"Version {available} is available";
         else if (Updater.Error != null) UpdateText.Text = Updater.Error;
         else if (Settings.Data.LastUpdateCheck > DateTime.MinValue) UpdateText.Text = "You're up to date";
         else UpdateText.Text = "";

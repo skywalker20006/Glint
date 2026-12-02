@@ -93,6 +93,14 @@ internal static class AppIndex
         return _apps.Any(a => Score(a, q) >= 750);
     }
 
+    /// <summary>Whether the shell's app list has this entry (an app ID or AppsFolder path), so it can be opened by it.</summary>
+    public static bool Has(string id) => _apps.Any(a => a.Path.Equals(id, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>The Start menu name of an app, found by its app ID or program; null if it isn't listed.</summary>
+    public static string? NameFor(string? id, string? exe) => _apps.FirstOrDefault(a =>
+        (id != null && a.Path.Equals(id, StringComparison.OrdinalIgnoreCase)) ||
+        (exe != null && a.Target != null && a.Target.Equals(exe, StringComparison.OrdinalIgnoreCase)))?.Name;
+
     static int Score(AppEntry a, string q)
     {
         string n = a.Lower;
@@ -133,30 +141,45 @@ internal static class AppIndex
             IconKey = parsing,
             ProgramPath = target,
             Action = open,
-            // Store apps have no .exe to elevate or reveal, so they get no extra actions.
-            GetActions = target == null ? null : () => new List<ResultItem>
-            {
-                new() { Title = "Open", Glyph = "", Action = open },
-                new()
-                {
-                    Title = "Run as administrator", Glyph = "",
-                    Action = () =>
-                    {
-                        Settings.BumpUsage(a.Path);
-                        Process.Start(new ProcessStartInfo(target) { UseShellExecute = true, Verb = "runas" });
-                    },
-                },
-                new()
-                {
-                    Title = "Open file location", Glyph = "",
-                    Action = () => Process.Start("explorer.exe", $"/select,\"{target}\""),
-                },
-                new()
-                {
-                    Title = "Copy path", Subtitle = target, Glyph = "",
-                    Action = () => { try { System.Windows.Clipboard.SetText(target); } catch { } },
-                },
-            },
+            // Store apps have no .exe to elevate or reveal; they get actions only while the dock is on.
+            GetActions = target == null && !Settings.Data.DockEnabled ? null : () => Actions(a, open),
         };
+    }
+
+    static List<ResultItem> Actions(AppEntry a, Action open)
+    {
+        string? target = a.Target;
+        var list = new List<ResultItem> { new() { Title = "Open", Glyph = "", Action = open } };
+        if (Settings.Data.DockEnabled)
+        {
+            var pin = DockPins.FromAppsFolder(a.Name, a.Path, target);
+            bool kept = DockPins.Contains(pin);
+            list.Add(new()
+            {
+                Title = kept ? "Remove from Dock" : "Keep in Dock", Glyph = kept ? "" : "",
+                Action = () => { if (kept) DockPins.Remove(pin); else DockPins.Add(pin); },
+            });
+        }
+        if (target == null) return list;
+        list.Add(new()
+        {
+            Title = "Run as administrator", Glyph = "",
+            Action = () =>
+            {
+                Settings.BumpUsage(a.Path);
+                Process.Start(new ProcessStartInfo(target) { UseShellExecute = true, Verb = "runas" });
+            },
+        });
+        list.Add(new()
+        {
+            Title = "Open file location", Glyph = "",
+            Action = () => Process.Start("explorer.exe", $"/select,\"{target}\""),
+        });
+        list.Add(new()
+        {
+            Title = "Copy path", Subtitle = target, Glyph = "",
+            Action = () => { try { System.Windows.Clipboard.SetText(target); } catch { } },
+        });
+        return list;
     }
 }

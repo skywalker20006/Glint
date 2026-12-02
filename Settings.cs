@@ -69,6 +69,37 @@ public sealed class SettingsData
     /// <summary>Distance of the panel from the top of the screen, as a percentage of its height.</summary>
     public int TopPercent { get; set; } = 20;
 
+    // ----- Dock (beta) -----
+    /// <summary>The macOS-style dock of pinned and running apps. Off by default.</summary>
+    public bool DockEnabled { get; set; } = false;
+    /// <summary>"Bottom", "Left" or "Right".</summary>
+    public string DockPosition { get; set; } = "Bottom";
+    /// <summary>Icon size in device-independent pixels, 32 to 64.</summary>
+    public int DockSize { get; set; } = 42;
+    /// <summary>The weather widget on the left of the dock.</summary>
+    public bool DockWidgetWeather { get; set; } = true;
+    /// <summary>The now-playing widget: whatever is playing (Spotify, a YouTube video, a music app), with controls.</summary>
+    public bool DockWidgetMedia { get; set; } = true;
+    /// <summary>How much icons grow under the mouse, in percent: 0 (off) to 100 (twice the size).</summary>
+    public int DockMagnification { get; set; } = 60;
+    /// <summary>
+    /// How the dock shares the screen with windows:
+    /// "Smart" stays visible but slides away while a window covers its spot (a maximised one, say);
+    /// "Show" always stays on top of windows; "Reserve" keeps a strip free that windows stop at, like the taskbar;
+    /// "Hide" stays tucked away until the mouse touches its edge.
+    /// In "Smart" and "Hide", touching the edge brings it back over whatever is there.
+    /// </summary>
+    public string DockMode { get; set; } = "Smart";
+    /// <summary>Keeps the Windows taskbar out of sight while the dock is on.</summary>
+    public bool DockHideTaskbar { get; set; } = false;
+    /// <summary>
+    /// The taskbar's own auto-hide setting from before Glint hid it, so it can be put back exactly.
+    /// Null while Glint isn't hiding the taskbar.
+    /// </summary>
+    public bool? TaskbarAutoHideBefore { get; set; }
+    /// <summary>Apps kept in the dock, in order. Null until the dock is first turned on (it then copies the taskbar's pins).</summary>
+    public List<DockPin>? DockPins { get; set; }
+
     // ----- updates -----
     /// <summary>Look on GitHub for a newer release once a day.</summary>
     public bool AutoCheckUpdates { get; set; } = true;

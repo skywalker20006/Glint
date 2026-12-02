@@ -8,10 +8,19 @@ namespace Glint;
 /// <summary>
 /// Follows what Spotify is playing through Windows' media controls (the same information the volume overlay
 /// shows), so no Spotify account or API key is needed. Raises <see cref="Changed"/> on a background thread.
+/// With <c>anyPlayer</c> it follows whatever is playing instead (a YouTube video in a browser, Spotify, a music
+/// app…): the one that's playing, else the one Windows itself would show.
 /// </summary>
 internal sealed class MediaWatcher
 {
-    public sealed record Track(string Title, string Artist, string Album, BitmapSource? Art, Color Accent, bool Playing);
+    /// <param name="Source">The app playing it, as Windows names it (an app ID like "Chrome", or "Spotify.exe").</param>
+    public sealed record Track(string Title, string Artist, string Album, BitmapSource? Art, Color Accent, bool Playing, string Source);
+
+    readonly bool _anyPlayer;
+    readonly List<GlobalSystemMediaTransportControlsSession> _watched = new();
+    bool _stopped;
+
+    public MediaWatcher(bool anyPlayer = false) => _anyPlayer = anyPlayer;
 
     GlobalSystemMediaTransportControlsSessionManager? _manager;
     GlobalSystemMediaTransportControlsSession? _session;
@@ -31,19 +40,69 @@ internal sealed class MediaWatcher
         try
         {
             _manager = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
-            _manager.SessionsChanged += (_, _) => PickSession();
+            if (_stopped) return;
+            _manager.SessionsChanged += OnSessionsChanged;
+            if (_anyPlayer) _manager.CurrentSessionChanged += OnCurrentChanged;
             PickSession();
         }
         catch { /* media controls unavailable: Skyline just never shows a track */ }
     }
 
+    void OnSessionsChanged(GlobalSystemMediaTransportControlsSessionManager m, SessionsChangedEventArgs e) => PickSession();
+    void OnCurrentChanged(GlobalSystemMediaTransportControlsSessionManager m, CurrentSessionChangedEventArgs e) => PickSession();
+    void OnAnyPlaybackChanged(GlobalSystemMediaTransportControlsSession s, PlaybackInfoChangedEventArgs e) => PickSession();
+
+    /// <summary>Stops following (the dock closed or its widget was turned off).</summary>
+    public void Stop()
+    {
+        _stopped = true;
+        if (_manager != null)
+        {
+            _manager.SessionsChanged -= OnSessionsChanged;
+            _manager.CurrentSessionChanged -= OnCurrentChanged;
+        }
+        lock (_watched)
+        {
+            foreach (var s in _watched) s.PlaybackInfoChanged -= OnAnyPlaybackChanged;
+            _watched.Clear();
+        }
+        if (_session != null)
+        {
+            _session.MediaPropertiesChanged -= OnMediaChanged;
+            _session.PlaybackInfoChanged -= OnPlaybackChanged;
+            _session = null;
+        }
+    }
+
     void PickSession()
     {
+        if (_stopped) return;
         GlobalSystemMediaTransportControlsSession? spotify = null;
         try
         {
-            spotify = _manager?.GetSessions()
-                .FirstOrDefault(s => s.SourceAppUserModelId.Contains("Spotify", StringComparison.OrdinalIgnoreCase));
+            if (_anyPlayer)
+            {
+                var sessions = _manager?.GetSessions().ToList() ?? new();
+                // Hear about any player starting or pausing, so a video starting while Spotify is paused takes over.
+                lock (_watched)
+                {
+                    foreach (var s in _watched) s.PlaybackInfoChanged -= OnAnyPlaybackChanged;
+                    _watched.Clear();
+                    foreach (var s in sessions)
+                    {
+                        s.PlaybackInfoChanged += OnAnyPlaybackChanged;
+                        _watched.Add(s);
+                    }
+                }
+                spotify = sessions.FirstOrDefault(s => s.GetPlaybackInfo()?.PlaybackStatus ==
+                              GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing)
+                          ?? _manager?.GetCurrentSession() ?? sessions.FirstOrDefault();
+            }
+            else
+            {
+                spotify = _manager?.GetSessions()
+                    .FirstOrDefault(s => s.SourceAppUserModelId.Contains("Spotify", StringComparison.OrdinalIgnoreCase));
+            }
         }
         catch { }
 
@@ -92,10 +151,12 @@ internal sealed class MediaWatcher
                     if (key != _artKey)
                     {
                         _artKey = key;
-                        _art = await LoadArt(props.Thumbnail);
+                        _art = await LoadArt(props.Thumbnail, _anyPlayer ? 320 : 160);
                         _accent = _art != null ? AccentFrom(_art) : Color.FromRgb(0x1E, 0xD7, 0x60);
                     }
-                    track = new Track(props.Title, props.Artist ?? "", props.AlbumTitle ?? "", _art, _accent, playing);
+                    string source = "";
+                    try { source = session.SourceAppUserModelId ?? ""; } catch { }
+                    track = new Track(props.Title, props.Artist ?? "", props.AlbumTitle ?? "", _art, _accent, playing, source);
                 }
             }
             Current = track;
@@ -106,7 +167,7 @@ internal sealed class MediaWatcher
         finally { Interlocked.Exchange(ref _refreshing, 0); }
     }
 
-    static async Task<BitmapSource?> LoadArt(Windows.Storage.Streams.IRandomAccessStreamReference? thumbnail)
+    static async Task<BitmapSource?> LoadArt(Windows.Storage.Streams.IRandomAccessStreamReference? thumbnail, int width)
     {
         if (thumbnail == null) return null;
         try
@@ -119,7 +180,7 @@ internal sealed class MediaWatcher
             var image = new BitmapImage();
             image.BeginInit();
             image.CacheOption = BitmapCacheOption.OnLoad;
-            image.DecodePixelWidth = 160;
+            image.DecodePixelWidth = width;
             image.StreamSource = memory;
             image.EndInit();
             image.Freeze();

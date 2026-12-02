@@ -15,11 +15,13 @@ public partial class App : Application
     MainWindow? _main;
     SettingsWindow? _settings;
     readonly List<TopBar> _topBars = new(); // one per monitor (or just the main one, per Settings)
+    Dock? _dock;
 
     /// <summary>Releases the top bar's reserved screen strip if Windows ends the session while Glint is running.</summary>
     protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
     {
         SetTopBar(false);
+        SetDock(false); // also gives the taskbar back, so it's there if Glint doesn't start next time
         base.OnSessionEnding(e);
     }
 
@@ -52,6 +54,10 @@ public partial class App : Application
         { IsBackground = true, Name = "Glint.QuitSignal" }.Start();
 
         Settings.Load();
+        // If Glint ever stops unexpectedly while the dock is hiding the taskbar, bring the taskbar back first.
+        AppDomain.CurrentDomain.UnhandledException += (_, _) => Taskbar.Restore();
+        DispatcherUnhandledException += (_, _) => Taskbar.Restore();
+        if (!(Settings.Data.DockEnabled && Settings.Data.DockHideTaskbar)) Taskbar.Restore(); // left hidden by a crash
         AppIndex.RefreshIfStale();
         Currency.EnsureFresh();
 
@@ -72,13 +78,14 @@ public partial class App : Application
 
         CreateTray();
         SetTopBar(Settings.Data.TopBarEnabled);
+        SetDock(Settings.Data.DockEnabled);
         // A Windows notification, once per new version. Clicking it opens Settings, where the update row shows
         // the new version with its "View release" button.
         Updater.NewVersionFound += (version, _) => Dispatcher.BeginInvoke(() =>
         {
             _updateNoticeShowing = true;
-            _tray?.ShowBalloonTip(10000, $"Glint {Updater.Short(version)} is available",
-                $"You're on {Updater.Short(Updater.Current)}. Click to open Glint Settings and get the update.", Forms.ToolTipIcon.Info);
+            _tray?.ShowBalloonTip(10000, $"Glint {version} is available",
+                $"You're on {Updater.Display}. Click to open Glint Settings and get the update.", Forms.ToolTipIcon.Info);
         });
         Updater.Start();
         // Already opted in to the Claude mascot? Keep its hooks pointing at this Glint.exe (e.g. after a move).
@@ -145,13 +152,23 @@ public partial class App : Application
             Settings.Save();
             SetTopBar(skyline.Checked);
         };
+        var dock = new Forms.ToolStripMenuItem("Dock") { CheckOnClick = true, Checked = Settings.Data.DockEnabled };
+        dock.Click += (_, _) =>
+        {
+            Settings.Data.DockEnabled = dock.Checked;
+            Settings.Save();
+            SetDock(dock.Checked);
+            _settings?.LoadDock();
+        };
         menu.Opening += (_, _) =>
         {
+            dock.Checked = Settings.Data.DockEnabled;
             skyline.Checked = Settings.Data.TopBarEnabled;
             search.Checked = Settings.Data.LauncherEnabled;
             open.Visible = Settings.Data.LauncherEnabled;
         };
         menu.Items.Add(skyline);
+        menu.Items.Add(dock);
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add("Quit", null, (_, _) => Quit());
 
@@ -276,15 +293,46 @@ public partial class App : Application
     public void RefreshTopBar()
     {
         foreach (var bar in _topBars) bar.ApplyTheme();
+        _dock?.ApplyTheme();
     }
 
-    public void OpenSettings()
+    /// <summary>Shows or removes the dock. Closing it gives back its screen strip and the taskbar.</summary>
+    public void SetDock(bool enabled)
+    {
+        if (enabled == (_dock != null)) return;
+        if (enabled)
+        {
+            _dock = new Dock();
+            _dock.Show();
+        }
+        else
+        {
+            _dock!.Close();
+            _dock = null;
+        }
+    }
+
+    /// <summary>Re-opens the dock so a change to its position, size or hiding takes effect.</summary>
+    public void RestartDock()
+    {
+        if (_dock == null) return;
+        SetDock(false);
+        SetDock(true);
+    }
+
+    public void ToggleLauncher() => _main?.ToggleLauncher();
+
+    public void OpenSettings() => OpenSettings(null);
+
+    /// <summary>Opens Settings, on the given page (Search, Appearance, Skyline, Dock or General) if one is named.</summary>
+    public void OpenSettings(string? page)
     {
         if (_settings == null)
         {
             _settings = new SettingsWindow(_main!);
             _settings.Closed += (_, _) => _settings = null;
         }
+        if (page != null) _settings.ShowPage(page);
         _settings.Show();
         _settings.Activate();
     }
@@ -294,6 +342,7 @@ public partial class App : Application
         Quitting = true;
         _main?.UnregisterHotkey();
         SetTopBar(false);
+        SetDock(false);
         if (_tray != null)
         {
             _tray.Visible = false;
