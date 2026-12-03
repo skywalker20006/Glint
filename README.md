@@ -192,7 +192,7 @@ This makes a single self-contained `publish\Glint.exe` (about 170 MB, so it runs
 Zip it and attach the zip to a GitHub release (about 66 MB):
 
 ```powershell
-Compress-Archive publish\Glint.exe publish\Glint-1.6.0-beta.1-win-x64.zip
+Compress-Archive publish\Glint.exe publish\Glint-1.6.0-beta.2-win-x64.zip
 ```
 
 **Betas.** Set a pre-release label in `Glint.csproj`, like `<Version>1.6.0-beta.1</Version>`, tag the release

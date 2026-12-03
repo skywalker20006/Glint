@@ -28,7 +28,7 @@
     <Copyright>Copyright (c) 2026 The Glint Authors. MIT License.</Copyright>
     <Company>The Glint Authors</Company>
     <!-- A pre-release label (1.6.0-beta.1) marks a beta: see Updater and README, "Making a release". -->
-    <Version>1.6.0-beta.1</Version>
+    <Version>1.6.0-beta.2</Version>
     <!-- WPF needs the DPI settings in app.manifest; the WinForms analyzer's advice doesn't apply here. -->
     <NoWarn>$(NoWarn);WFO0003</NoWarn>
   </PropertyGroup>
