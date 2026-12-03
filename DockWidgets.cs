@@ -188,9 +188,11 @@ public partial class Dock
             : new LinearGradientBrush(track.Accent, Color.FromRgb(0x1A, 0x1A, 0x22), 45);
         var grid = new Grid();
         card.Child = grid;
+        // Rounded like the card: a square layer would show dark corners outside it (ClipToBounds clips square).
         grid.Children.Add(new Rectangle
         {
             Fill = new LinearGradientBrush(Color.FromArgb(0x80, 0, 0, 0), Color.FromArgb(0xC0, 0, 0, 0), 90), IsHitTestVisible = false,
+            RadiusX = s * 0.24, RadiusY = s * 0.24,
         });
 
         if (Vertical)

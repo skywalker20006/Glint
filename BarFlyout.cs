@@ -64,6 +64,10 @@ public abstract class BarFlyout : Window
         int w = (int)Math.Round(Width * _scale), h = (int)Math.Round(Height * _scale);
         int margin = (int)Math.Round(ShadowMargin * _scale);
         _x = Math.Min(centerX - w / 2, screenRight - w + margin - (int)(6 * _scale));
+        // Kept on screen on the left too: with Glint Search off, now playing sits at the very left of Skyline.
+        var info = new Native.MONITORINFO { cbSize = System.Runtime.InteropServices.Marshal.SizeOf<Native.MONITORINFO>() };
+        if (Native.GetMonitorInfo(monitor, ref info))
+            _x = Math.Max(_x, info.rcMonitor.Left - margin + (int)(6 * _scale));
         _y = top - margin;
 
         Native.SetWindowPos(_hwnd, Native.HWND_TOPMOST, _x, _y, w, h, Native.SWP_NOACTIVATE);
