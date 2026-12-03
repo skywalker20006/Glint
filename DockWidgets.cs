@@ -266,14 +266,10 @@ public partial class Dock
     static Image? SourceIcon(string source, DockEntry? entry)
     {
         string? key = entry?.IconKey;
-        bool isFile = entry?.IconIsFile ?? false;
-        if (key == null && source.Length > 0 && AppIndex.Has(source))
-        {
-            key = @"shell:AppsFolder\" + source;
-            isFile = false;
-        }
+        if (key == null && source.Length > 0 && AppIndex.Has(source)) key = @"shell:AppsFolder\" + source;
         if (key == null) return null;
-        var item = new ResultItem { IconKey = key, IconIsFile = isFile };
+        // The icon itself at full size, as for the dock's icons (see Dock.IconImage).
+        var item = new ResultItem { IconKey = key, IconIsFile = true };
         var image = new Image { Stretch = Stretch.Uniform, IsHitTestVisible = false };
         RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
         image.SetBinding(Image.SourceProperty, new Binding(nameof(ResultItem.Icon)) { Source = item });

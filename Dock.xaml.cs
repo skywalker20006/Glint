@@ -416,8 +416,7 @@ public partial class Dock : Window
             var host = new Grid { Background = Brushes.Transparent };
             if (kind == Kind.Start) host.Children.Add(StartIcon());
             else if (kind == Kind.Widget) { /* filled by FillWidget once the dock knows its size */ }
-            else host.Children.Add(IconImage(kind == Kind.Trash ? RecycleBin : entry!.IconKey,
-                kind != Kind.Trash && entry!.IconIsFile, name));
+            else host.Children.Add(IconImage(kind == Kind.Trash ? RecycleBin : entry!.IconKey, name));
             host.MouseLeftButtonDown += (_, e) =>
             {
                 _pressed = tile;
@@ -461,8 +460,12 @@ public partial class Dock : Window
     };
 
     /// <summary>The app's icon, loaded in the background; the app's first letter if Windows has no icon for it.</summary>
-    FrameworkElement IconImage(string? key, bool isFile, string name)
+    FrameworkElement IconImage(string? key, string name)
     {
+        // Always ask for the icon itself ("icon only"). Without that, Windows answers for Store apps (Claude,
+        // Spotify…) with a small 88 px tile picture whatever size is asked for, which looks blurry in the dock;
+        // with it, they come at full size like any program's icon.
+        const bool isFile = true;
         var grid = new Grid();
         var fallback = new Border
         {
