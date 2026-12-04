@@ -23,6 +23,11 @@ public sealed class ResultItem : INotifyPropertyChanged
     public bool IconIsFile { get; init; }
     /// <summary>Icon size to load, in pixels. The dock asks for bigger icons than the search list.</summary>
     public int IconSize { get; init; } = 64;
+    /// <summary>
+    /// Cut away the empty border some icons have and redraw the picture at a set size, so icons drawn edge to edge
+    /// (Edge, File Explorer) and ones with built-in margins (most Store apps) look the same size side by side.
+    /// </summary>
+    public bool TrimToContent { get; init; }
 
     public Action? Action { get; init; }
     /// <summary>Ctrl+Enter action, e.g. reveal in Explorer.</summary>

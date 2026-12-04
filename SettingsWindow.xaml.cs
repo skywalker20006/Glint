@@ -414,6 +414,7 @@ public partial class SettingsWindow : Window
         DockTaskbarBox.IsChecked = s.DockHideTaskbar;
         DockWeatherBox.IsChecked = s.DockWidgetWeather;
         DockMediaBox.IsChecked = s.DockWidgetMedia;
+        DockDownloadsBox.IsChecked = s.DockDownloads;
         _loading = false;
         DockOptions.IsEnabled = s.DockEnabled;
         DockOptions.Opacity = s.DockEnabled ? 1 : 0.45;
@@ -468,6 +469,7 @@ public partial class SettingsWindow : Window
         bool weatherWasOn = s.DockWidgetWeather;
         s.DockWidgetWeather = DockWeatherBox.IsChecked == true;
         s.DockWidgetMedia = DockMediaBox.IsChecked == true;
+        s.DockDownloads = DockDownloadsBox.IsChecked == true;
         Settings.Save();
         ((App)Application.Current).RestartDock();
         if (s.DockWidgetWeather && !weatherWasOn) _ = Weather.RefreshAsync();
@@ -688,6 +690,16 @@ public partial class SettingsWindow : Window
             "Glint removed", MessageBoxButton.OK, MessageBoxImage.Information);
         Uninstaller.RevealExe();
         ((App)Application.Current).Quit();
+    }
+
+    void OnWelcomeClick(object sender, RoutedEventArgs e) => ((App)Application.Current).ShowWelcome();
+
+    /// <summary>Re-reads what the welcome tour can change: Skyline, the dock, and starting at sign-in.</summary>
+    public void ReloadAfterTour()
+    {
+        LoadSkyline();
+        LoadDock();
+        StartupBox.IsChecked = Settings.LaunchAtStartup;
     }
 
     void OnStartupClick(object sender, RoutedEventArgs e)

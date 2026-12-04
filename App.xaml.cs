@@ -115,6 +115,10 @@ public partial class App : Application
             OpenSettings();
             _settings!.ShowStatus($"{HotkeyText()} is already used by another app. Pick a different shortcut.", error: true);
         }
+        else if (Settings.FirstRun && !e.Args.Contains("--background"))
+        {
+            ShowWelcome(); // the very first start: a short tour instead of an empty search box
+        }
         else if (!e.Args.Contains("--background"))
         {
             if (Settings.Data.LauncherEnabled) _main.ShowLauncher(initialQuery);
@@ -321,6 +325,24 @@ public partial class App : Application
     }
 
     public void ToggleLauncher() => _main?.ToggleLauncher();
+
+    WelcomeWindow? _welcome;
+
+    /// <summary>The welcome tour: on the first start, and from Settings → General.</summary>
+    public void ShowWelcome()
+    {
+        if (_welcome == null)
+        {
+            _welcome = new WelcomeWindow();
+            _welcome.Closed += (_, _) =>
+            {
+                _welcome = null;
+                _settings?.ReloadAfterTour(); // the tour may have turned Skyline or the dock on or off
+            };
+        }
+        _welcome.Show();
+        _welcome.Activate();
+    }
 
     public void OpenSettings() => OpenSettings(null);
 

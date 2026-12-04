@@ -24,7 +24,7 @@ namespace Glint;
 public partial class Dock : Window
 {
     // Gap: from the screen edge to the panel. Pad: around the icons inside the panel. Space: between icons.
-    const double Gap = 7, Pad = 8, Space = 11, DotSize = 4, DotGap = 3, SepLen = 1, BounceTime = 1.0;
+    const double Gap = 7, Pad = 9, Space = 14, DotSize = 4, DotGap = 3, SepLen = 1, BounceTime = 1.0;
     const int MaxDots = 3;
     const uint EVENT_SYSTEM_FOREGROUND = 0x0003, EVENT_SYSTEM_MINIMIZESTART = 0x0016, EVENT_SYSTEM_MINIMIZEEND = 0x0017;
     const uint EVENT_OBJECT_LOCATIONCHANGE = 0x800B;
@@ -32,7 +32,7 @@ public partial class Dock : Window
     const int WS_EX_NOACTIVATE = 0x08000000, WS_EX_TOOLWINDOW = 0x80;
     const string RecycleBin = "::{645FF040-5081-101B-9F08-00AA002F954E}";
 
-    enum Kind { Start, App, Separator, Trash, Widget }
+    enum Kind { Start, App, Separator, Trash, Widget, Stack }
 
     sealed class Tile
     {
@@ -123,6 +123,7 @@ public partial class Dock : Window
         _callbackMessage = AppBar.RegisterWindowMessage("Glint.Dock.AppBar");
         _taskbarCreated = AppBar.RegisterWindowMessage("TaskbarCreated");
         Register();
+        StartAttention();
         if (Settings.Data.DockHideTaskbar) Taskbar.Hide();
 
         _hide = _hideTarget = _mode == "Hide" ? 1 : 0;
@@ -144,6 +145,7 @@ public partial class Dock : Window
         if (_moveHook != IntPtr.Zero) UnhookWinEvent(_moveHook);
         _model.Dispose();
         StopWidgets();
+        StopAttention();
         _glass?.Hide();
         Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
         Unregister();
@@ -287,6 +289,10 @@ public partial class Dock : Window
                     break;
             }
         }
+        else if (OnShellHook(msg, wParam, lParam))
+        {
+            // an app asking for attention, or a window opened: see DockAttention
+        }
         else if (msg == _taskbarCreated && _taskbarCreated != 0)
         {
             // Explorer restarted: it forgot every app bar, and brought its own taskbar back.
@@ -388,19 +394,17 @@ public partial class Dock : Window
         Items.Children.Clear();
         Add(Kind.Start, null, "Start", "start");
         AddWidgets();
-        bool separated = false;
-        foreach (var e in entries)
-        {
-            // Running apps that aren't kept in the dock go after a divider, like on a Mac.
-            if (e.Pin == null && !separated)
-            {
-                Add(Kind.Separator, null, "", "sep1");
-                separated = true;
-            }
-            Add(Kind.App, e, e.Name, e.Key);
-        }
+        // Kept apps; then, after a divider, running apps that aren't kept (like on a Mac); then, after another,
+        // kept folders and files, the Downloads stack and the Recycle Bin.
+        foreach (var e in entries.Where(e => e.Pin is { IsItem: false })) Add(Kind.App, e, e.Name, e.Key);
+        var running = entries.Where(e => e.Pin == null).ToList();
+        if (running.Count > 0) Add(Kind.Separator, null, "", "sep1");
+        foreach (var e in running) Add(Kind.App, e, e.Name, e.Key);
         Add(Kind.Separator, null, "", "sep2");
+        foreach (var e in entries.Where(e => e.Pin is { IsItem: true })) Add(Kind.App, e, e.Name, e.Key);
+        if (Settings.Data.DockDownloads) Add(Kind.Stack, null, "Downloads", DownloadsKey);
         Add(Kind.Trash, null, "Recycle Bin", "trash");
+        UpdateAttentionDots();
         PlaceWindow();
     }
 
@@ -415,6 +419,7 @@ public partial class Dock : Window
         {
             var host = new Grid { Background = Brushes.Transparent };
             if (kind == Kind.Start) host.Children.Add(StartIcon());
+            else if (kind == Kind.Stack) host.Children.Add(IconImage(DownloadsFolder(), name));
             else if (kind == Kind.Widget) { /* filled by FillWidget once the dock knows its size */ }
             else host.Children.Add(IconImage(kind == Kind.Trash ? RecycleBin : entry!.IconKey, name));
             host.MouseLeftButtonDown += (_, e) =>
@@ -491,7 +496,8 @@ public partial class Dock : Window
         {
             // Big enough to stay sharp when magnified on this screen.
             int px = (int)Math.Ceiling(_iconSetting * Magnify * _scale);
-            item = new ResultItem { IconKey = key, IconIsFile = isFile, IconSize = px <= 64 ? 64 : px <= 128 ? 128 : 256 };
+            // Trimmed to the same size, whether the app draws its icon edge to edge or with a margin of its own.
+            item = new ResultItem { IconKey = key, IconIsFile = isFile, IconSize = px <= 64 ? 64 : px <= 128 ? 128 : 256, TrimToContent = true };
             _icons[cacheKey] = item;
             IconLoader.Load(item);
         }
@@ -530,7 +536,8 @@ public partial class Dock : Window
             });
         }
         tile.Child = squares;
-        return new Viewbox { Child = tile };
+        // The same even margin the other icons get when they're trimmed (IconLoader.TrimmedFill: 86%).
+        return new Viewbox { Child = new Grid { Width = 56, Height = 56, Children = { tile } } };
     }
 
     // ---------- layout and motion ----------
@@ -671,7 +678,7 @@ public partial class Dock : Window
 
     /// <summary>Whether the dock should be tucked away right now (never while it's being used).</summary>
     bool WantHidden() =>
-        (_mode == "Hide" || (_mode == "Smart" && _covered)) && !_mouseInside && !_menuOpen && !_dragging;
+        (_mode == "Hide" || (_mode == "Smart" && _covered)) && !_mouseInside && !_menuOpen && !_dragging && !Peeking;
 
     /// <summary>Shows the dock at once when it's wanted, and hides it after a short pause when it isn't.</summary>
     void UpdateHide()
@@ -847,7 +854,9 @@ public partial class Dock : Window
         _dragOut = outward > Gap + _panelThickness + 70;
 
         double u = Vertical ? p.Y : p.X;
-        var kept = _tiles.Where(t => t.Entry?.Pin != null).ToList();
+        // Apps move among the kept apps, folders and files among those.
+        bool item = pin.IsItem;
+        var kept = _tiles.Where(t => t.Entry?.Pin != null && t.Entry.Pin.IsItem == item).ToList();
         int index = kept.Count(t => t != _pressed && t.Rest < u);
         if (index != kept.IndexOf(_pressed))
         {
@@ -869,6 +878,12 @@ public partial class Dock : Window
                 break;
             case Kind.Widget:
                 WidgetClick(t);
+                break;
+            case Kind.Stack:
+                ShowDownloads(t);
+                break;
+            case Kind.App when t.Entry?.Pin is { IsItem: true }:
+                DockModel.Launch(t.Entry); // a folder or file: just open it
                 break;
             case Kind.App when t.Entry != null:
                 if ((Keyboard.Modifiers & ModifierKeys.Shift) != 0)
@@ -935,6 +950,15 @@ public partial class Dock : Window
                 // Windows asks to confirm before emptying it.
                 Item(menu, "Empty Recycle Bin…", () => SHEmptyRecycleBin(_hwnd, null, 0));
                 break;
+            case Kind.App when t.Entry?.Pin is { IsItem: true } item:
+                Item(menu, "Open", () => DockModel.Launch(t.Entry));
+                Item(menu, "Show in File Explorer", () => DockModel.Reveal(item.Launch));
+                Item(menu, "Remove from Dock", () => DockPins.Remove(item));
+                break;
+            case Kind.Stack:
+                Item(menu, "Open Downloads", () => DockModel.Start(DownloadsFolder()));
+                Item(menu, "Dock settings…", () => app.OpenSettings("Dock"));
+                break;
             case Kind.App when t.Entry != null:
                 var e = t.Entry;
                 if (e.Running)
@@ -987,25 +1011,29 @@ public partial class Dock : Window
         menu.PlacementTarget = this;
         _menuOpen = true;
         Label.Visibility = Visibility.Collapsed;
-        menu.Closed += (_, _) =>
-        {
-            _menuOpen = false;
-            if (!IsMouseOver)
-            {
-                _mouseInside = false;
-                _amountTarget = 0;
-                Animate();
-                UpdateHide();
-            }
-        };
+        menu.Closed += (_, _) => PopupClosed();
         menu.IsOpen = true;
+    }
+
+    /// <summary>A menu or the Downloads stack closed: shrink the icons and tuck the dock away again if it should.</summary>
+    void PopupClosed()
+    {
+        _menuOpen = false;
+        if (!IsMouseOver)
+        {
+            _mouseInside = false;
+            _amountTarget = 0;
+            Animate();
+            UpdateHide();
+        }
     }
 
     // ---------- dropping programs and shortcuts onto the dock ----------
 
+    /// <summary>Programs, shortcuts, folders or files being dragged onto the dock.</summary>
     static List<string> DroppedApps(DragEventArgs e) =>
         e.Data.GetData(DataFormats.FileDrop) is string[] files
-            ? files.Where(f => f.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase)).ToList()
+            ? files.Where(f => System.IO.File.Exists(f) || System.IO.Directory.Exists(f)).ToList()
             : new();
 
     void OnDragOver(object sender, DragEventArgs e)

@@ -36,6 +36,8 @@
   <ItemGroup>
     <!-- The same icon for the Settings window and the tray. -->
     <Resource Include="Assets\Glint.ico" />
+    <!-- The big logo on the welcome tour's first page. -->
+    <Resource Include="Assets\Glint-256.png" />
     <!-- Emoji names for emoji search. Made by tools/make_emoji_list.py. -->
     <Resource Include="Assets\emoji.txt" />
   </ItemGroup>

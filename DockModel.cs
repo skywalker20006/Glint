@@ -17,6 +17,8 @@ public sealed class DockPin
     public string? Exe { get; set; }
     /// <summary>Its Windows app ID, when known: matches Store apps and web apps to their windows.</summary>
     public string? Aumid { get; set; }
+    /// <summary>A folder or file rather than an app. These sit on the right of the dock, by the Downloads stack.</summary>
+    public bool IsItem { get; set; }
 }
 
 /// <summary>One icon in the dock: a pinned app, or a running app that isn't pinned.</summary>
@@ -53,7 +55,15 @@ internal static class DockPins
                 Settings.Data.DockPins = ImportTaskbar();
                 Settings.Save();
             }
-            return Settings.Data.DockPins;
+            // Kept as apps first, then folders and files: the order they show in, so moving one is simple.
+            var pins = Settings.Data.DockPins;
+            if (pins.SkipWhile(p => !p.IsItem).Any(p => !p.IsItem))
+            {
+                var sorted = pins.Where(p => !p.IsItem).Concat(pins.Where(p => p.IsItem)).ToList();
+                pins.Clear();
+                pins.AddRange(sorted);
+            }
+            return pins;
         }
     }
 
@@ -62,7 +72,11 @@ internal static class DockPins
     public static void Add(DockPin pin)
     {
         if (Contains(pin)) return;
-        All.Add(pin);
+        var list = All;
+        // An app goes at the end of the apps, before any folders and files.
+        int firstItem = list.FindIndex(p => p.IsItem);
+        if (pin.IsItem || firstItem < 0) list.Add(pin);
+        else list.Insert(firstItem, pin);
         Save();
     }
 
@@ -79,6 +93,7 @@ internal static class DockPins
         Save();
     }
 
+    /// <summary>Moves a pin to <paramref name="index"/> among its own kind: apps among apps, folders and files among those.</summary>
     public static void Move(DockPin pin, int index)
     {
         var list = All;
@@ -86,7 +101,9 @@ internal static class DockPins
         if (from < 0) return;
         var item = list[from];
         list.RemoveAt(from);
-        list.Insert(Math.Clamp(index, 0, list.Count), item);
+        int apps = list.Count(p => !p.IsItem);
+        int at = item.IsItem ? apps + Math.Clamp(index, 0, list.Count - apps) : Math.Clamp(index, 0, apps);
+        list.Insert(at, item);
         Save();
     }
 
@@ -116,7 +133,7 @@ internal static class DockPins
         Aumid = e.Aumid,
     };
 
-    /// <summary>A pin for a program or shortcut dropped on the dock. Shortcuts are copied, so moving the original doesn't break it.</summary>
+    /// <summary>A pin for a program, shortcut, folder or file dropped on the dock. Shortcuts are copied, so moving the original doesn't break it.</summary>
     public static DockPin? FromFile(string path)
     {
         string ext = Path.GetExtension(path).ToLowerInvariant();
@@ -126,7 +143,14 @@ internal static class DockPins
             try { name = FileVersionInfo.GetVersionInfo(path).FileDescription?.Trim() ?? ""; } catch { }
             return new DockPin { Name = name.Length > 0 ? name : Path.GetFileNameWithoutExtension(path), Launch = path, Exe = path };
         }
-        if (ext != ".lnk") return null;
+        if (ext != ".lnk")
+        {
+            // Any other file, or a folder: kept as is, and opened with whatever Windows opens it with.
+            bool folder = Directory.Exists(path);
+            if (!folder && !File.Exists(path)) return null;
+            string name = folder ? new DirectoryInfo(path).Name : Path.GetFileName(path);
+            return new DockPin { Name = name.Length > 0 ? name : path, Launch = path, IsItem = true };
+        }
         var (target, aumid) = Shortcut.Read(path);
         string copy = CopyShortcut(path) ?? path;
         return new DockPin { Name = Path.GetFileNameWithoutExtension(path), Launch = copy, Exe = target, Aumid = aumid };
@@ -393,7 +417,7 @@ internal sealed class DockModel : IDisposable
     public static void Launch(DockEntry e)
     {
         string? target = e.Pin?.Launch;
-        if (target != null && !target.StartsWith("shell:", StringComparison.OrdinalIgnoreCase) && !File.Exists(target))
+        if (target != null && !target.StartsWith("shell:", StringComparison.OrdinalIgnoreCase) && !File.Exists(target) && !Directory.Exists(target))
             target = e.Pin?.Exe; // the shortcut has gone: run the program itself
         target ??= e.Aumid != null && AppIndex.Has(e.Aumid) ? @"shell:AppsFolder\" + e.Aumid : e.Exe;
         if (string.IsNullOrEmpty(target)) return;

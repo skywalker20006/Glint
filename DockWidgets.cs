@@ -10,10 +10,12 @@ namespace Glint;
 /// <summary>
 /// The dock's widgets, on its left before a divider: the weather, and what's playing (whatever Windows' media
 /// controls show: Spotify, a YouTube video in the browser, a music app) with previous / play-pause / next.
-/// Each is optional in Settings → Dock, and shows only when it has something to show.
+/// Each is optional in Settings → Dock. The weather shows once it's known; now playing stays, saying "Nothing
+/// playing" between songs.
 /// Along a bottom dock they're wide cards; on a side dock they're compact squares.
-/// Nothing here polls: the weather updates every 30 minutes (shared with Skyline), and the media card changes
-/// only when Windows reports a new track or play / pause.
+/// Hardly anything here runs on its own: the weather updates every 30 minutes (shared with Skyline), the media
+/// card changes when Windows reports a new track or play / pause, and its seek bar ticks once a second only
+/// while something plays.
 /// </summary>
 public partial class Dock
 {
@@ -23,6 +25,10 @@ public partial class Dock
     MediaWatcher.Track? _track;
     Tile? _weatherTile, _mediaTile;
     string _widgetSig = "";
+    ColumnDefinition? _played, _left;   // the seek bar's two halves: played and still to come
+    FrameworkElement? _seekBar;
+    bool _seeking;
+    readonly System.Windows.Threading.DispatcherTimer _progressTimer = new() { Interval = TimeSpan.FromSeconds(1) };
 
     void StartWidgets()
     {
@@ -35,21 +41,26 @@ public partial class Dock
         {
             _media = new MediaWatcher(anyPlayer: true);
             _media.Changed += OnMediaChanged;
+            _media.TimelineChanged += OnTimelineChanged;
             _media.Start();
+            _progressTimer.Tick += (_, _) => UpdateProgress();
         }
     }
 
     void StopWidgets()
     {
         Weather.Changed -= OnWeatherChanged;
+        _progressTimer.Stop();
         if (_media == null) return;
         _media.Changed -= OnMediaChanged;
+        _media.TimelineChanged -= OnTimelineChanged;
         _media.Stop();
         _media = null;
     }
 
     bool HasWeather => Settings.Data.DockWidgetWeather && Weather.Latest != null;
-    bool HasMedia => _media != null && _track != null;
+    // The now-playing card stays while it's turned on, showing "Nothing playing" between songs.
+    bool HasMedia => _media != null;
     string WidgetSig => (HasWeather ? "W" : "") + (HasMedia ? "M" : "");
 
     void OnWeatherChanged() => Dispatcher.BeginInvoke(WidgetsChanged);
@@ -59,6 +70,8 @@ public partial class Dock
         _track = _media?.Current;
         WidgetsChanged();
     });
+
+    void OnTimelineChanged() => Dispatcher.BeginInvoke(UpdateProgress);
 
     /// <summary>A widget appearing or going away re-lays the dock; new content only refills its card.</summary>
     void WidgetsChanged()
@@ -91,7 +104,13 @@ public partial class Dock
         if (t.View is not Grid host) return;
         host.Children.Clear();
         if (t.Key == WeatherKey && Weather.Latest is { } report) host.Children.Add(WeatherCard(report, t));
-        else if (t.Key == MediaKey && _track is { } track) host.Children.Add(MediaCard(track, t));
+        else if (t.Key == MediaKey)
+        {
+            _seekBar = null; // the old card's bar is gone; a new card makes its own
+            _played = _left = null;
+            host.Children.Add(_track is { } track ? MediaCard(track, t) : IdleMediaCard(t));
+            UpdateProgress();
+        }
     }
 
     // ---------- weather ----------
@@ -206,17 +225,18 @@ public partial class Dock
         }
 
         var rows = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(s * 0.2, 0, s * 0.2, 0) };
-        var title = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis, Foreground = Brushes.White, FontSize = s * 0.26,
-                                    Margin = new Thickness(0, 0, s * 0.42, s * 0.04) };
+        var title = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis, Foreground = Brushes.White, FontSize = s * 0.24,
+                                    Margin = new Thickness(0, 0, s * 0.42, 0) };
         title.Inlines.Add(new System.Windows.Documents.Run(track.Title) { FontWeight = FontWeights.SemiBold });
         if (track.Artist.Length > 0) title.Inlines.Add(new System.Windows.Documents.Run("  " + track.Artist) { Foreground = new SolidColorBrush(Color.FromArgb(0xB3, 0xFF, 0xFF, 0xFF)) });
         rows.Children.Add(title);
 
         var controls = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
-        controls.Children.Add(ControlButton("", s * 0.27, () => _media?.Previous()));
-        controls.Children.Add(ControlButton(track.Playing ? "" : "", s * 0.3, () => _media?.TogglePlayPause()));
-        controls.Children.Add(ControlButton("", s * 0.27, () => _media?.Next()));
+        controls.Children.Add(ControlButton("", s * 0.24, () => _media?.Previous(), 0.24));
+        controls.Children.Add(ControlButton(track.Playing ? "" : "", s * 0.27, () => _media?.TogglePlayPause(), 0.24));
+        controls.Children.Add(ControlButton("", s * 0.24, () => _media?.Next(), 0.24));
         rows.Children.Add(controls);
+        rows.Children.Add(SeekBar(s));
         grid.Children.Add(rows);
 
         // The playing app's own icon in the corner (Spotify, Chrome, Edge…).
@@ -231,12 +251,44 @@ public partial class Dock
         return card;
     }
 
+    /// <summary>The now-playing card while nothing is playing: a music note and a quiet line of text.</summary>
+    FrameworkElement IdleMediaCard(Tile t)
+    {
+        t.Name = "Nothing playing. Play music or a video and it shows here.";
+        double s = _icon;
+        var card = new Border
+        {
+            CornerRadius = new CornerRadius(s * 0.24),
+            Background = new LinearGradientBrush(Color.FromRgb(0x3A, 0x3A, 0x48), Color.FromRgb(0x1E, 0x1E, 0x28), 90),
+        };
+        var note = new TextBlock
+        {
+            Text = "", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = s * 0.36,
+            Foreground = new SolidColorBrush(Color.FromArgb(0xCC, 0xFF, 0xFF, 0xFF)), VerticalAlignment = VerticalAlignment.Center,
+        };
+        if (Vertical)
+        {
+            note.HorizontalAlignment = HorizontalAlignment.Center;
+            card.Child = note;
+            return card;
+        }
+        note.Margin = new Thickness(s * 0.3, 0, s * 0.22, 0);
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        row.Children.Add(note);
+        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        words.Children.Add(Line("Nothing playing", s * 0.25, FontWeights.SemiBold, 0.95));
+        words.Children.Add(Line("Play music or a video", s * 0.22, FontWeights.Normal, 0.6));
+        row.Children.Add(words);
+        card.Child = row;
+        return card;
+    }
+
     /// <summary>A round glyph button on the media card. Its clicks never reach the dock (no drag, no app switch).</summary>
-    static Border ControlButton(string glyph, double size, Action action)
+    static Border ControlButton(string glyph, double size, Action action, double padding = 0.32)
     {
         var button = new Border
         {
-            Background = Brushes.Transparent, CornerRadius = new CornerRadius(size), Padding = new Thickness(size * 0.32), Cursor = Cursors.Hand,
+            Background = Brushes.Transparent, CornerRadius = new CornerRadius(size), Padding = new Thickness(size * padding), Cursor = Cursors.Hand,
             Child = new TextBlock
             {
                 Text = glyph, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = size, Foreground = Brushes.White,
@@ -253,6 +305,80 @@ public partial class Dock
         };
         return button;
     }
+
+    // ---------- seek bar ----------
+
+    /// <summary>
+    /// A thin bar showing how far into the song or video it is. Click or drag along it to jump, when the player
+    /// allows (Spotify and browsers usually do); otherwise it only shows the progress.
+    /// </summary>
+    FrameworkElement SeekBar(double s)
+    {
+        _played = new ColumnDefinition { Width = new GridLength(0, GridUnitType.Star) };
+        _left = new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) };
+        var track = new Grid { Height = 3, VerticalAlignment = VerticalAlignment.Center };
+        track.ColumnDefinitions.Add(_played);
+        track.ColumnDefinitions.Add(_left);
+        var rail = new Border { Background = new SolidColorBrush(Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF)), CornerRadius = new CornerRadius(1.5) };
+        Grid.SetColumnSpan(rail, 2);
+        track.Children.Add(rail);
+        track.Children.Add(new Border { Background = Brushes.White, CornerRadius = new CornerRadius(1.5) });
+
+        // A taller, invisible strip around the bar, so it's easy to hit.
+        var hit = new Border { Background = Brushes.Transparent, Height = Math.Max(7, s * 0.17), Margin = new Thickness(s * 0.1, 0, s * 0.1, 0), Child = track };
+        hit.MouseLeftButtonDown += (_, e) =>
+        {
+            e.Handled = true; // never starts a dock drag or switches app
+            if (_media?.Time is not { CanSeek: true }) return;
+            _seeking = true;
+            hit.CaptureMouse();
+            ShowFraction(Fraction(hit, e));
+        };
+        hit.MouseMove += (_, e) =>
+        {
+            if (_seeking) ShowFraction(Fraction(hit, e));
+        };
+        hit.MouseLeftButtonUp += (_, e) =>
+        {
+            e.Handled = true;
+            if (!_seeking) return;
+            _seeking = false;
+            hit.ReleaseMouseCapture();
+            if (_media?.Time is { } time) _media.Seek(TimeSpan.FromTicks((long)(time.Duration.Ticks * Fraction(hit, e))));
+        };
+        _seekBar = hit;
+        return hit;
+    }
+
+    static double Fraction(FrameworkElement bar, MouseEventArgs e) =>
+        bar.ActualWidth <= 0 ? 0 : Math.Clamp(e.GetPosition(bar).X / bar.ActualWidth, 0, 1);
+
+    void ShowFraction(double f)
+    {
+        if (_played == null || _left == null) return;
+        _played.Width = new GridLength(f, GridUnitType.Star);
+        _left.Width = new GridLength(1 - f, GridUnitType.Star);
+    }
+
+    /// <summary>Moves the bar to where playback is, and keeps the once-a-second tick running only while it plays.</summary>
+    void UpdateProgress()
+    {
+        var time = _media?.Time;
+        bool shown = _mediaTile != null && _seekBar != null && time != null && !Vertical;
+        if (_seekBar != null)
+        {
+            _seekBar.Visibility = time != null ? Visibility.Visible : Visibility.Collapsed;
+            _seekBar.Cursor = time?.CanSeek == true ? Cursors.Hand : null;
+            _seekBar.ToolTip = time == null ? null : $"{Clock(time.Now)} / {Clock(time.Duration)}";
+        }
+        if (shown && !_seeking && _hide < 1) ShowFraction(time!.Now.Ticks / (double)time.Duration.Ticks);
+
+        bool tick = shown && time!.Playing;
+        if (tick && !_progressTimer.IsEnabled) _progressTimer.Start();
+        else if (!tick && _progressTimer.IsEnabled) _progressTimer.Stop();
+    }
+
+    static string Clock(TimeSpan t) => t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"m\:ss");
 
     /// <summary>The dock's entry for the app that's playing, matched by its app ID or program name.</summary>
     DockEntry? SourceEntry(string source)

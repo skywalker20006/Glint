@@ -80,6 +80,8 @@ public sealed class SettingsData
     public bool DockWidgetWeather { get; set; } = true;
     /// <summary>The now-playing widget: whatever is playing (Spotify, a YouTube video, a music app), with controls.</summary>
     public bool DockWidgetMedia { get; set; } = true;
+    /// <summary>A Downloads stack by the Recycle Bin: click it for your latest downloads.</summary>
+    public bool DockDownloads { get; set; } = true;
     /// <summary>How much icons grow under the mouse, in percent: 0 (off) to 100 (twice the size).</summary>
     public int DockMagnification { get; set; } = 60;
     /// <summary>

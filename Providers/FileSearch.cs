@@ -88,6 +88,19 @@ internal static class FileSearch
                     Process.Start(psi);
                 },
             });
+        if (Settings.Data.DockEnabled)
+        {
+            var pin = DockPins.FromFile(path);
+            if (pin != null)
+            {
+                bool kept = DockPins.Contains(pin);
+                list.Add(new()
+                {
+                    Title = kept ? "Remove from Dock" : "Keep in Dock", Glyph = kept ? "" : "",
+                    Action = () => { if (kept) DockPins.Remove(pin); else DockPins.Add(pin); },
+                });
+            }
+        }
         list.Add(new()
         {
             Title = "Show in Explorer", Glyph = "",

@@ -550,10 +550,12 @@
                                 <TextBlock Text="Widgets" Style="{StaticResource Label}"/>
                                 <StackPanel Orientation="Horizontal">
                                     <CheckBox x:Name="DockWeatherBox" Content="Weather" Click="OnDockWidgetClick" Margin="0,0,28,0"/>
-                                    <CheckBox x:Name="DockMediaBox" Content="Now playing" Click="OnDockWidgetClick" Margin="0"/>
+                                    <CheckBox x:Name="DockMediaBox" Content="Now playing" Click="OnDockWidgetClick" Margin="0,0,28,0"/>
+                                    <CheckBox x:Name="DockDownloadsBox" Content="Downloads stack" Click="OnDockWidgetClick" Margin="0"
+                                              ToolTip="A Downloads icon by the Recycle Bin: click it for your latest downloads."/>
                                 </StackPanel>
                                 <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
-                                           Text="On the left of the dock, before a divider. Now playing follows whatever is playing: Spotify, a YouTube video in your browser, or any app that shows in Windows' media controls. The weather place is set in Skyline."/>
+                                           Text="Weather and now playing sit on the left of the dock; the Downloads stack sits by the Recycle Bin. Now playing follows whatever is playing: Spotify, a YouTube video in your browser, or any app in Windows' media controls. The weather place is set in Skyline."/>
                             </StackPanel>
                         </Border>
 
@@ -575,7 +577,12 @@
                     <TextBlock Text="Starting with Windows, updates, and removing Glint." Style="{StaticResource PageIntro}"/>
 
                     <Border Style="{StaticResource Card}">
-                        <CheckBox x:Name="StartupBox" Content="Start Glint when I sign in" Margin="0" Click="OnStartupClick"/>
+                        <Grid>
+                            <CheckBox x:Name="StartupBox" Content="Start Glint when I sign in" Margin="0" Click="OnStartupClick"
+                                      VerticalAlignment="Center"/>
+                            <Button Content="Show the welcome tour" Style="{StaticResource Field}" HorizontalAlignment="Right"
+                                    Click="OnWelcomeClick"/>
+                        </Grid>
                     </Border>
 
                     <Border Style="{StaticResource Card}">

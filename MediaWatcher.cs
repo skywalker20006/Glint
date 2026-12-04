@@ -35,6 +35,28 @@ internal sealed class MediaWatcher
 
     public event Action? Changed;
 
+    /// <summary>Where playback is: the position at <paramref name="UpdatedUtc"/>, the length, and whether it can be moved.</summary>
+    public sealed record Timeline(TimeSpan Position, TimeSpan Duration, DateTime UpdatedUtc, bool Playing, bool CanSeek)
+    {
+        /// <summary>The position right now: players report it now and then, so it's counted on while playing.</summary>
+        public TimeSpan Now
+        {
+            get
+            {
+                var at = Playing ? Position + (DateTime.UtcNow - UpdatedUtc) : Position;
+                return at < TimeSpan.Zero ? TimeSpan.Zero : at > Duration ? Duration : at;
+            }
+        }
+    }
+
+    /// <summary>The playing item's timeline, or null when the player doesn't report one (a live stream, say).</summary>
+    public Timeline? Time { get; private set; }
+
+    /// <summary>Raised (on a background thread) when the player reports a new position, such as after a seek.</summary>
+    public event Action? TimelineChanged;
+
+    TimeSpan _start;
+
     public async void Start()
     {
         try
@@ -70,6 +92,7 @@ internal sealed class MediaWatcher
         {
             _session.MediaPropertiesChanged -= OnMediaChanged;
             _session.PlaybackInfoChanged -= OnPlaybackChanged;
+            _session.TimelinePropertiesChanged -= OnTimelineChanged;
             _session = null;
         }
     }
@@ -112,12 +135,14 @@ internal sealed class MediaWatcher
             {
                 _session.MediaPropertiesChanged -= OnMediaChanged;
                 _session.PlaybackInfoChanged -= OnPlaybackChanged;
+                _session.TimelinePropertiesChanged -= OnTimelineChanged;
             }
             _session = spotify;
             if (_session != null)
             {
                 _session.MediaPropertiesChanged += OnMediaChanged;
                 _session.PlaybackInfoChanged += OnPlaybackChanged;
+                _session.TimelinePropertiesChanged += OnTimelineChanged;
             }
         }
         Refresh();
@@ -160,6 +185,7 @@ internal sealed class MediaWatcher
                 }
             }
             Current = track;
+            ReadTimeline(session);
             Changed?.Invoke();
           }
         }
@@ -269,4 +295,41 @@ internal sealed class MediaWatcher
     public async void TogglePlayPause() { try { if (_session != null) await _session.TryTogglePlayPauseAsync(); } catch { } }
     public async void Next() { try { if (_session != null) await _session.TrySkipNextAsync(); } catch { } }
     public async void Previous() { try { if (_session != null) await _session.TrySkipPreviousAsync(); } catch { } }
+
+    void OnTimelineChanged(GlobalSystemMediaTransportControlsSession s, TimelinePropertiesChangedEventArgs e)
+    {
+        ReadTimeline(s);
+        TimelineChanged?.Invoke();
+    }
+
+    void ReadTimeline(GlobalSystemMediaTransportControlsSession? session)
+    {
+        try
+        {
+            if (session == null || !ReferenceEquals(session, _session)) { if (session == null) Time = null; return; }
+            var t = session.GetTimelineProperties();
+            var info = session.GetPlaybackInfo();
+            var length = t.EndTime - t.StartTime;
+            if (length <= TimeSpan.FromSeconds(1)) { Time = null; return; } // live, or no timeline
+            _start = t.StartTime;
+            Time = new Timeline(t.Position - t.StartTime, length, t.LastUpdatedTime.UtcDateTime,
+                info?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing,
+                info?.Controls.IsPlaybackPositionEnabled == true);
+        }
+        catch { Time = null; }
+    }
+
+    /// <summary>Jumps to a point in the song or video, if the player allows it.</summary>
+    public async void Seek(TimeSpan position)
+    {
+        try
+        {
+            var session = _session;
+            if (session == null) return;
+            // Shown straight away, rather than waiting for the player to report back.
+            if (Time is { } t) Time = t with { Position = position, UpdatedUtc = DateTime.UtcNow };
+            await session.TryChangePlaybackPositionAsync((_start + position).Ticks);
+        }
+        catch { }
+    }
 }

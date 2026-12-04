@@ -16,10 +16,13 @@ A fast, glassy launcher and menu bar for Windows 11, inspired by Spotlight on ma
 3. The first time, Windows may show **"Windows protected your PC"**, because Glint isn't code-signed yet.
    Click **More info → Run anyway**.
 
-Glint lives in the system tray. Put Glint.exe wherever you like to keep it (for example `C:\Apps\Glint`),
-then turn on **Settings → Start Glint when I sign in** if you want it running all the time.
+The first time Glint starts, a short **welcome tour** shows Glint Search, Skyline and the dock, and lets you
+turn each on or off. You can see it again from **Settings → General**.
 
-Glint's version is shown at the bottom of Settings. Once a day it asks GitHub whether there's a newer release, and
+Glint lives in the system tray. Put Glint.exe wherever you like to keep it (for example `C:\Apps\Glint`),
+then turn on **Settings → General → Start Glint when I sign in** if you want it running all the time.
+
+Glint's version is shown in **Settings → General**. Once a day it asks GitHub whether there's a newer release, and
 if there is, it tells you once from the tray and links to the release page. Nothing is downloaded or installed
 for you. Untick **Check automatically** in Settings to turn this off, or click **Check now** any time.
 
@@ -98,16 +101,23 @@ your Windows taskbar.
 - **Click** an app to open it, bring it forward, or minimise it if it's already in front. With several windows,
   each click steps to the next one. **Shift-click** or **middle-click** opens a new window.
 - Running apps get **one dot per open window**, up to three (the name above the icon says how many past that). Ones you haven't kept in the dock sit after a divider, until they close.
+- When an app **wants your attention** (a new message, a finished download, a waiting dialog), its icon bounces
+  and its dots turn orange until you open it. A tucked-away dock peeks out so you see it.
 - **Right-click** an app for its windows, *New window*, *Keep in Dock* / *Remove from Dock* and *Close window*.
   In Glint Search, an app's actions (**Tab**) also have *Keep in Dock*.
 - **Drag** a kept app to move it, or drag it well away from the dock to remove it. **Drop** a program or
   shortcut on the dock to add it.
+- **Folders and files** can be kept too: drop them on the dock, or use *Keep in Dock* on a file in Glint Search.
+  They sit on the right, by the Downloads stack, and open with a click.
 - **Widgets** sit on the left, before a divider: the **weather** (from the same place as Skyline's), and
   **now playing**, which follows whatever is playing (Spotify, a YouTube video in your browser, or any app in
-  Windows' media controls) with previous, play / pause and next. Click the card to jump to the app playing it.
+  Windows' media controls) with previous, play / pause and next, and a **seek bar** you can click or drag to jump
+  around the song or video. Click the card to jump to the app playing it. Between songs it stays, saying
+  *Nothing playing*.
   On a side dock they shrink to small squares. Each can be turned off in **Settings → Dock**.
-- The **Start** button on the left opens the Windows Start menu (right-click it for Glint Search); the
-  **Recycle Bin** sits on the right.
+- The **Start** button on the left opens the Windows Start menu (right-click it for Glint Search). On the right
+  are the **Downloads stack** (click it for your latest downloads; right-click one to show it in File Explorer)
+  and the **Recycle Bin**.
 - In **Settings → Dock**: position, icon size, how much icons magnify (or not at all), how it gets on with windows, and
   **Hide the Windows taskbar**.
 
@@ -127,8 +137,8 @@ turn the dock off or quit Glint, and on the next start if Glint ever closed unex
 
 The dock is built to stay light: it learns about windows opening and closing from Windows' own events
 instead of checking on a timer (and, in *Hide behind windows*, only follows the app in front), and draws
-nothing while it sits still. On the test PC it added about 5 MB
-of memory.
+nothing while it sits still. The seek bar only ticks, once a second, while something plays, and the Downloads
+folder is only read when you open the stack. On the test PC the dock added about 5 MB of memory.
 
 ## Claude mascot (optional)
 
